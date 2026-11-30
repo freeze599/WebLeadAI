@@ -29,6 +29,9 @@ namespace WebLeadAI.Models
 
         public string Status { get; set; } = "New";
 
+        // Lietotāja atzīmēts projekts, ko apskatīt vēlāk. Neietekmē statusu vai AI punktus.
+        public bool IsBookmarked { get; set; } = false;
+
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
         public DateTime? LastContactedAt { get; set; }

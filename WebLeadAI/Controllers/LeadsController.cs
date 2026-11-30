@@ -41,7 +41,8 @@ namespace WebLeadAI.Controllers
             string? soloFit,
             string? actionable,
             string? access,
-            string? kind)
+            string? kind,
+            string? saved)
         {
             ViewBag.AutoDiscovery = _runState.Snapshot();
             var allLeads = await _context.Leads
@@ -60,6 +61,7 @@ namespace WebLeadAI.Controllers
                 l.Status == "Qualified");
             ViewBag.RejectedCount = allLeads.Count(l =>
                 l.Status == "Rejected");
+            ViewBag.BookmarkedCount = allLeads.Count(l => l.IsBookmarked && l.Status != "Rejected");
 
             ViewBag.Sources = allLeads
                 .Select(GetSource)
@@ -68,6 +70,8 @@ namespace WebLeadAI.Controllers
                 .ToList();
 
             ViewBag.Search = search ?? "";
+            // Empty status means the active queue; 'all' explicitly includes rejected leads.
+            status = status is "all" or "New" or "NeedsReview" or "Qualified" or "Rejected" or "Contacted" ? status : "";
             ViewBag.Status = status ?? "";
             ViewBag.Source = source ?? "";
             ViewBag.Sort = sort ?? "score";
@@ -78,8 +82,12 @@ namespace WebLeadAI.Controllers
             ViewBag.Actionable = actionable ?? "";
             ViewBag.Access = access ?? "";
             ViewBag.Kind = kind ?? "";
+            saved = saved == "yes" ? "yes" : "";
+            ViewBag.Saved = saved;
 
             IEnumerable<Lead> leads = allLeads;
+            if (saved == "yes")
+                leads = leads.Where(l => l.IsBookmarked && l.Status != "Rejected");
             leads = kind switch
             {
                 "contract" => leads.Where(l => l.SourceType == JobicyLeadSourceService.ContractType),
@@ -103,10 +111,18 @@ namespace WebLeadAI.Controllers
                         StringComparison.OrdinalIgnoreCase) ?? false));
             }
 
-            if (!string.IsNullOrWhiteSpace(status))
+            // Rejected rows remain in SQLite for deduplication and auditing, but are
+            // hidden from day-to-day lists. 'Rejected' and 'all' override that default.
+            if (status == "Rejected")
+                leads = leads.Where(l => l.Status == "Rejected");
+            else if (status == "all")
             {
-                leads = leads.Where(l => l.Status == status);
+                // Explicit historical view: no status restriction.
             }
+            else if (!string.IsNullOrWhiteSpace(status))
+                leads = leads.Where(l => l.Status == status);
+            else
+                leads = leads.Where(l => l.Status != "Rejected");
 
             if (!string.IsNullOrWhiteSpace(source))
             {
@@ -405,6 +421,32 @@ namespace WebLeadAI.Controllers
             return RedirectToAction(nameof(Details), new { id });
         }
 
+        // Saglabā/izņem projektu no personīgā atlasīto saraksta, nemainot tā vērtējumu.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ToggleBookmark(int id, string? returnUrl)
+        {
+            var lead = await _context.Leads.FirstOrDefaultAsync(l => l.Id == id);
+            if (lead == null) return NotFound();
+
+            if (lead.Status == "Rejected")
+            {
+                TempData["Success"] = "Noraidītu projektu nevar atlasīt. Vispirms maini tā statusu.";
+            }
+            else
+            {
+                lead.IsBookmarked = !lead.IsBookmarked;
+                await _context.SaveChangesAsync();
+                TempData["Success"] = lead.IsBookmarked
+                    ? "Projekts pievienots atlasītajiem."
+                    : "Projekts izņemts no atlasītajiem.";
+            }
+
+            return !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)
+                ? LocalRedirect(returnUrl)
+                : RedirectToAction(nameof(Index), new { access = "all", saved = "yes" });
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateStatus(
@@ -428,6 +470,7 @@ namespace WebLeadAI.Controllers
                 return NotFound();
 
             lead.Status = status;
+            if (status == "Rejected") lead.IsBookmarked = false;
 
             await _context.SaveChangesAsync();
 

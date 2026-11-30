@@ -16,9 +16,21 @@
     string deadline = ViewBag.Deadline ?? "";
     string soloFit = ViewBag.SoloFit ?? "";
     string actionable = ViewBag.Actionable ?? "";
-    string access = ViewBag.Access ?? "free";
+    string access = ViewBag.Access ?? "active";
     string kind = ViewBag.Kind ?? "";
     string saved = ViewBag.Saved ?? "";
+
+    bool advancedFiltersActive = !string.IsNullOrWhiteSpace(search)
+        || !string.IsNullOrWhiteSpace(source)
+        || !string.IsNullOrWhiteSpace(age)
+        || !string.IsNullOrWhiteSpace(budget)
+        || !string.IsNullOrWhiteSpace(deadline)
+        || !string.IsNullOrWhiteSpace(soloFit)
+        || !string.IsNullOrWhiteSpace(actionable)
+        || !string.IsNullOrWhiteSpace(kind)
+        || sort != "score"
+        || (access != "active" && access != "all")
+        || (status != "" && status != "Rejected" && status != "all");
 
     var sources = ViewBag.Sources as List<string>
         ?? new List<string>();
@@ -45,48 +57,43 @@
         </span>
     </div>
 
-    <div class="d-flex gap-2 mb-4 flex-wrap">
-
-        <a asp-action="Create"
-           class="btn btn-primary">
-            + Pievienot klientu
-        </a>
-
-        <form asp-action="Discover" method="post">
+    <div class="d-flex gap-2 mb-3 flex-wrap align-items-center">
+        <form asp-action="Discover" method="post" class="m-0">
             @Html.AntiForgeryToken()
-
-            <button type="submit"
-                    class="btn btn-success">
-                🔎 Meklēt jaunus klientus
-            </button>
+            <button type="submit" class="btn btn-success">🔎 Meklēt projektus</button>
         </form>
-
-        <form asp-action="RecalculateScores" method="post">
-            @Html.AntiForgeryToken()
-
-            <button type="submit"
-                    class="btn btn-outline-primary">
-                ↻ Pārvērtēt projektus
-            </button>
-        </form>
-
-        <a asp-action="Sources" class="btn btn-outline-primary">Meklēšanas avoti</a>
-        <a asp-action="JobicyDiagnostics" class="btn btn-outline-secondary">Jobicy atlases diagnostika</a>
-        <a asp-action="QualificationAudit"
-           class="btn btn-outline-secondary">
-            Vērtēšanas audits
-        </a>
-        <a asp-action="RecommendationDiagnostics"
-           class="btn btn-outline-secondary">
-            Ieteikumu diagnostika
-        </a>
+        <a asp-action="Create" class="btn btn-outline-primary">+ Pievienot projektu</a>
+        <details class="ms-md-auto">
+            <summary class="btn btn-outline-secondary">⚙ Pārvaldība un diagnostika</summary>
+            <div class="border rounded p-3 mt-2 d-flex flex-wrap gap-2">
+                <form asp-action="RecalculateScores" method="post">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-sm btn-outline-primary">↻ Pārvērtēt projektus</button>
+                </form>
+                <a asp-action="Sources" class="btn btn-sm btn-outline-primary">Meklēšanas avoti</a>
+                <a asp-action="JobicyDiagnostics" class="btn btn-sm btn-outline-secondary">Jobicy diagnostika</a>
+                <a asp-action="QualificationAudit" class="btn btn-sm btn-outline-secondary">Vērtēšanas audits</a>
+                <a asp-action="RecommendationDiagnostics" class="btn btn-sm btn-outline-secondary">Ieteikumu diagnostika</a>
+                <a asp-action="TestQualification" class="btn btn-sm btn-outline-secondary">Testēt vērtēšanu</a>
+            </div>
+        </details>
     </div>
+
+    <nav class="d-flex gap-2 mb-3 flex-wrap" aria-label="Galvenie projektu skati">
+        <a asp-action="Index" asp-route-access="active"
+           class="btn @(saved != "yes" && status != "Rejected" && access == "active" ? "btn-primary" : "btn-outline-primary")">📥 Aktīvie</a>
+        <a asp-action="Index" asp-route-access="all" asp-route-saved="yes"
+           class="btn @(saved == "yes" ? "btn-warning" : "btn-outline-warning")">★ Atlasītie (@ViewBag.BookmarkedCount)</a>
+        <a asp-action="Index" asp-route-access="all" asp-route-status="Rejected"
+           class="btn @(status == "Rejected" ? "btn-danger" : "btn-outline-danger")">🗃 Arhīvs (@ViewBag.RejectedCount)</a>
+    </nav>
+    <p class="small text-muted mb-3">Aktīvie rāda bez priekšapmaksas pieejamos <strong>un</strong> vēl nepārbaudītos projektus, bet ne maksas avotus. Nepārbaudīta piekļuve nenozīmē, ka vari pieteikties — pārbaudi rezidences prasības un pieteikumu limitu oriģinālajā sludinājumā. Noraidītie paliek Arhīvā.</p>
 
     <details class="wla-info-disclosure mb-3">
         <summary>Papildu informācija par meklēšanas avotiem</summary>
     <div class="alert alert-info">
-        Automātiskā meklēšana: <strong>SS.com, IUB, Jobicy un Freelancehunt</strong>. SS.com rezultāti tiek atkārtoti izmantoti 30 minūtes;
-        pārbauda līdz 20 jaunākajiem programmētāju sludinājumiem. Jobicy meklē līgumdarbus/nepilnu slodzi (līdz 500 inženierijas piedāvājumiem, 30 minūšu kešatmiņa). Hubstaff, Truelancer un Ukrainas avoti pieejami
+        Manuālajā meklēšanā pieejami izvēlētie avoti; <strong>Freelancehunt</strong> tiek pārbaudīts automātiski. SS.com rezultāti tiek atkārtoti izmantoti 30 minūtes;
+        pārbauda līdz 20 jaunākajiem programmētāju sludinājumiem. Jobicy vēsturiskie dati ir saglabāti, bet v6 koncentrējamies uz klientu projektiem. Hubstaff, Truelancer un Ukrainas avoti pieejami
         sadaļā <a asp-action="Sources">Meklēšanas avoti</a> manuālai pārbaudei.
         Freelancehunt nepieciešama lokālā API atslēga; atradumi sākumā redzami skatā <a asp-action="Index" asp-route-access="unknown" asp-route-source="freelancehunt.com">Piekļuve jāpārbauda — Freelancehunt</a>. Maksas platformu vecie ieraksti saglabāti atsevišķā skatā; noklusējuma sarakstā tie netiek rādīti.
     </div>
@@ -117,6 +124,8 @@
         </div>
     }
 
+    <details class="mb-3">
+      <summary class="small text-muted">Kopējā datubāzes statistika</summary>
     <div class="row g-3 mb-4">
 
         <div class="col-md-3">
@@ -160,6 +169,8 @@
         </div>
 
     </div>
+
+    </details>
 
     @if (ViewBag.DiscoveryStatistics is List<LeadSourceStatistics> stats)
     {
@@ -225,11 +236,19 @@
         </details>
     }
 
+    <details class="mb-4" open="@advancedFiltersActive">
+        <summary class="btn btn-outline-secondary mb-2">⚙ Papildu filtri un kārtošana</summary>
     <div class="card shadow-sm mb-4">
         <div class="card-body">
 
-            <h5 class="mb-3">Projektu filtrēšana</h5>
+            <p class="small text-muted mb-3">Filtrēšana un kārtošana; noklusējumā redzamas tikai trīs galvenās sadaļas.</p>
 
+            <div class="d-flex gap-2 flex-wrap mb-3" aria-label="Piekļuves skati">
+                <a asp-action="Index" asp-route-access="free" class="btn btn-sm btn-outline-success">Bez priekšapmaksas (@ViewBag.FreeCount)</a>
+                <a asp-action="Index" asp-route-access="unknown" class="btn btn-sm btn-outline-secondary">Piekļuve jāpārbauda (@ViewBag.UnknownCount)</a>
+                <a asp-action="Index" asp-route-access="paid" class="btn btn-sm btn-outline-secondary">Maksas avoti (@ViewBag.PaidCount)</a>
+                <a asp-action="Index" asp-route-access="all" asp-route-status="all" class="btn btn-sm btn-outline-secondary">Visi ieraksti (@ViewBag.TotalCount)</a>
+            </div>
             <form method="get"
                   asp-action="Index"
                   class="row g-3 align-items-end">
@@ -271,6 +290,7 @@
                 <div class="col-md-3">
                     <label class="form-label">Pieteikšanās izmaksas</label>
                     <select name="access" class="form-select">
+                        <option value="active" selected="@(access == "active")">Aktīvie: bezmaksas + jāpārbauda</option>
                         <option value="all" selected="@(access == "all")">Visi, arī vēsturiskie</option>
                         <option value="free" selected="@(access == "free")">Bez priekšapmaksas / bezmaksas limits</option>
                         <option value="paid" selected="@(access == "paid")">Jāmaksā pirms darba</option>
@@ -397,6 +417,10 @@
         </div>
     </div>
 
+    </details>
+
+    <details class="mb-3">
+        <summary class="small text-muted">Kā darbojas projektu vērtēšana?</summary>
     <div class="alert alert-light border">
         <strong>Kā lasīt vērtējumus:</strong>
         Pasūtījuma ticamība rāda klienta pieprasījuma pazīmes,
@@ -414,41 +438,27 @@
         </div>
     </div>
 
-    <div class="mb-3">
-        <div class="d-flex gap-2 flex-wrap" aria-label="Pieteikšanās piekļuves skati">
-            <a asp-action="Index" asp-route-access="free" class="btn @(access == "free" ? "btn-primary" : "btn-outline-primary")">Bez priekšapmaksas (@ViewBag.FreeCount)</a>
-            <a asp-action="Index" asp-route-access="paid" class="btn @(access == "paid" ? "btn-secondary" : "btn-outline-secondary")">Maksas avotu ieraksti (@ViewBag.PaidCount)</a>
-            <a asp-action="Index" asp-route-access="unknown" class="btn @(access == "unknown" ? "btn-secondary" : "btn-outline-secondary")">Piekļuve jāpārbauda (@ViewBag.UnknownCount)</a>
-            <a asp-action="Index" asp-route-access="all" asp-route-status="all" class="btn @(access == "all" && status == "all" ? "btn-secondary" : "btn-outline-secondary")">Visi saglabātie (@ViewBag.TotalCount)</a>
+    </details>
+
+    @if (access == "active" && saved != "yes" && status != "Rejected")
+    {
+        <div class="alert alert-warning py-2 mb-3" role="note">
+            <strong>Uzmanību:</strong> sarakstā ir arī projekti ar nepārbaudītu piekļuvi.
+            Tie nav apstiprināti kā bezmaksas vai pieejami Latvijas rezidentiem.
+            Pirms pieteikuma pārbaudi platformas noteikumus un konkrētā projekta ierobežojumus.
         </div>
-        <div class="d-flex gap-2 flex-wrap mt-2" aria-label="Mani projekti">
-            <a asp-action="Index" asp-route-access="all"
-               class="btn btn-sm @(saved != "yes" && string.IsNullOrEmpty(status) && access == "all" ? "btn-primary" : "btn-outline-primary")">Aktīvie</a>
-            <a asp-action="Index" asp-route-access="all" asp-route-saved="yes"
-               class="btn btn-sm @(saved == "yes" ? "btn-primary" : "btn-outline-primary")">★ Atlasītie (@ViewBag.BookmarkedCount)</a>
-            <a asp-action="Index" asp-route-access="all" asp-route-status="Rejected"
-               class="btn btn-sm @(status == "Rejected" ? "btn-danger" : "btn-outline-danger")">Arhīvs (@ViewBag.RejectedCount)</a>
-        </div>
-        <div class="d-flex gap-2 flex-wrap mt-2" aria-label="Projektu statusu skati">
-            <a asp-action="Index" asp-route-access="all"
-               class="btn btn-sm @(access == "all" && string.IsNullOrEmpty(status) ? "btn-primary" : "btn-outline-primary")">Aktīvie projekti</a>
-            <a asp-action="Index" asp-route-access="all" asp-route-status="Rejected"
-               class="btn btn-sm @(status == "Rejected" ? "btn-danger" : "btn-outline-danger")">Noraidītie / arhīvs (@ViewBag.RejectedCount)</a>
-            <a asp-action="Index" asp-route-access="all" asp-route-status="all"
-               class="btn btn-sm @(status == "all" ? "btn-secondary" : "btn-outline-secondary")">Visi statusi</a>
-        </div>
-        <div class="small text-muted mt-2">Noraidītie projekti pēc noklusējuma ir paslēpti. Tos var atvērt arhīvā; datubāzē nekas netiek dzēsts, tāpēc dublikātu aizsardzība, melnraksti un uzrunāšanas vēsture saglabājas. Skatu skaitļi un augšējās kartītes aptver visu datubāzi. Pārslēdzot ātro skatu, pārējie filtri tiek notīrīti.</div>
-    </div>
+    }
 
     <div class="card shadow-sm wla-project-list">
 
         <div class="card-header bg-white py-3
             d-flex justify-content-between">
             <h5 class="mb-0">@(saved == "yes" ? "★ Mani atlasītie projekti" : status == "Rejected" ? "Noraidītie projekti — arhīvs" : status == "all" ? "Visi projekti, ieskaitot noraidītos" : access switch {
+                "active" => "Aktīvie projekti — pieejamie un jāpārbauda",
                 "free" => "Piedāvājumi bez priekšapmaksas",
                 "paid" => "Maksas avotu ieraksti",
                 "unknown" => "Ieraksti ar nepārbaudītu piekļuvi",
-                _ => "Visi saglabātie projekti"
+                _ => "Projektu saraksts"
             })</h5>
 
             <span class="text-muted">
@@ -636,7 +646,12 @@
                         <tr>
                             <td colspan="10"
                                 class="text-center text-muted py-4">
-                                @if (access == "free" && (int)ViewBag.FreeCount == 0)
+                                @if (access == "active" && string.IsNullOrEmpty(search) && string.IsNullOrEmpty(source) && string.IsNullOrEmpty(status) && saved != "yes")
+                                {
+                                    <strong>Pašlaik nav aktīvu projektu.</strong>
+                                    <div class="mt-2">Maksas avoti un noraidītie projekti netiek rādīti šajā skatā. Pārbaudi “Papildu filtrus” vai atjauno meklēšanu.</div>
+                                }
+                                else if (access == "free" && (int)ViewBag.FreeCount == 0)
                                 {
                                     <strong>Vēl nav saglabātu piedāvājumu ar pieteikšanos bez priekšapmaksas.</strong>
                                     <div class="mt-2">Vecie maksas un nepārbaudīto avotu ieraksti nav pazuduši — tie pieejami augstāk norādītajos skatos. Ja meklēšanā pievienoti 0 projekti, jaunajā skatā nebūs jaunu piedāvājumu.</div>

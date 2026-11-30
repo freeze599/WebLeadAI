@@ -51,9 +51,12 @@ namespace WebLeadAI.Services
             var feeds = new List<RssFeedResult>();
             if (!freelancehuntOnly)
             {
+                // Klientu pasūtījumi, nevis attālinātas darba vakances.
+                // RSS servisa pašreizējā konfigurācijā ir tikai SS.com.
                 feeds.AddRange(await _rssService.GetFeedResultsAsync());
                 feeds.Add(await _iub.GetFeedResultAsync());
-                feeds.Add(await _jobicy.GetFeedResultAsync());
+                // Jobicy šajā v6 versijā neimportējam: tur dominē vakances.
+                // feeds.Add(await _jobicy.GetFeedResultAsync());
             }
             feeds.Add(await _freelancehunt.GetFeedResultAsync());
             var report = new List<LeadSourceStatistics>();
@@ -93,6 +96,14 @@ namespace WebLeadAI.Services
                     if (string.IsNullOrWhiteSpace(item.Url))
                     {
                         missingUrls++;
+                        continue;
+                    }
+
+                    // Drošības filtrs: nepieļaujam maksas avotu projektu importu,
+                    // pat ja tos nākotnē kļūdaini atjauno kādā RSS plūsmā.
+                    if (IsExcludedPaidSource(feed.Source, item.Url))
+                    {
+                        stats.Rejected++;
                         continue;
                     }
 
@@ -225,6 +236,23 @@ namespace WebLeadAI.Services
             await _context.SaveChangesAsync();
 
             return report;
+        }
+
+        // Maksas avotu filtrs attiecas tikai uz jaunu importu; esošās DB rindas nemaina.
+    // Host tiek salīdzināts precīzi (ar www), nevis pēc URL teksta fragmenta.
+    private static bool IsExcludedPaidSource(string? source, string url)
+    {
+        var excludedSources = new[] { "Codeur", "Freelancer", "Freelance.ua" };
+        if (excludedSources.Any(s => string.Equals(source, s, StringComparison.OrdinalIgnoreCase)))
+            return true;
+
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+            return false;
+
+        string host = uri.IdnHost.ToLowerInvariant();
+        return host is "codeur.com" or "www.codeur.com"
+            or "freelancer.com" or "www.freelancer.com"
+            or "freelance.ua" or "www.freelance.ua";
         }
     }
 

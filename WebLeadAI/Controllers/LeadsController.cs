@@ -49,8 +49,9 @@ namespace WebLeadAI.Controllers
                 .AsNoTracking()
                 .ToListAsync();
 
-            // Missing, blank or invalid values return to the default free-access view.
-            access = access is "all" or "paid" or "unknown" or "free" ? access : "free";
+            // Active queue includes projects with confirmed free access AND unverified access.
+            // Paid sources stay excluded; unknown does not imply the user can apply.
+            access = access is "active" or "all" or "paid" or "unknown" or "free" ? access : "active";
             ViewBag.FreeCount = allLeads.Count(l => SourceAccessService.Evaluate(l).NoUpfrontPayment);
             ViewBag.PaidCount = allLeads.Count(l => SourceAccessService.Evaluate(l).Code == "paid");
             ViewBag.UnknownCount = allLeads.Count(l => SourceAccessService.Evaluate(l).Code == "unknown");
@@ -95,7 +96,9 @@ namespace WebLeadAI.Controllers
                 "project" => leads.Where(l => l.SourceType != JobicyLeadSourceService.ContractType && l.SourceType != "Procurement"),
                 _ => leads
             };
-            if (access is "free" or "paid" or "unknown")
+            if (access == "active")
+                leads = leads.Where(l => SourceAccessService.Evaluate(l).Code != "paid");
+            else if (access is "free" or "paid" or "unknown")
                 leads = leads.Where(l => access == "free" ? SourceAccessService.Evaluate(l).NoUpfrontPayment
                     : SourceAccessService.Evaluate(l).Code == access);
 

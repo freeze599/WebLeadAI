@@ -361,3 +361,27 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# YUMEXO / WebLeadAI
+
+# SQLite databases and temporary files
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Deployment and publish artifacts
+publish-*/
+deploy-linux/
+BuildHost-net472/
+BuildHost-netcore/
+*.tar.gz
+
+# Local configuration and secrets
+appsettings.Local.json
+appsettings.Secrets.json
+.env
+.env.*
+!.env.example
+

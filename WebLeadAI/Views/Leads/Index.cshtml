@@ -514,14 +514,51 @@
                         }
 
                         <tr>
-                            <td style="max-width:400px;
-                                overflow-wrap:anywhere;">
-                                <strong class="wla-project-name">
-                                    @System.Net.WebUtility.HtmlDecode(
-                                        lead.CompanyName)
-                                </strong>
-                                @if (lead.SourceType == JobicyLeadSourceService.ContractType) { <div class="badge bg-primary">Līgumdarbs / nepilna slodze</div> }
-                            </td>
+                        <td style="max-width:400px; overflow-wrap:anywhere;">
+                            <strong class="wla-project-name">
+                                @System.Net.WebUtility.HtmlDecode(lead.CompanyName)
+                            </strong>
+
+                            @if (lead.SourceType == JobicyLeadSourceService.ContractType)
+                            {
+                                <div class="badge bg-primary">Līgumdarbs / nepilna slodze</div>
+                            }
+
+                            <div class="small mt-2">
+                                @if (lead.BudgetAmount.HasValue)
+                                {
+                                    <div class="text-success fw-bold">
+                                        Budžets: @(lead.BudgetAmount.Value.ToString("0.##")) @lead.BudgetCurrency
+                                    </div>
+                                }
+                                else if (lead.EstimatedBudget.HasValue)
+                                {
+                                    <div class="text-success fw-bold">
+                                        Budžets: @(lead.EstimatedBudget.Value.ToString("0.##")) EUR
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="text-muted">
+                                        Budžets: nav norādīts
+                                    </div>
+                                }
+
+                                @if (lead.BidCount.HasValue)
+                                {
+                                    <div class="@(lead.BidCount.Value >= 100 ? "text-warning" : "text-muted")">
+                                        Piedāvājumi: @lead.BidCount.Value
+                                    </div>
+                                }
+
+                                @if (lead.IsRegionRestricted == true)
+                                {
+                                    <div class="text-danger fw-bold">
+                                        Reģionāli nepieejams
+                                    </div>
+                                }
+                            </div>
+                        </td>
 
                             <td>
                                 <span class="badge bg-info text-dark">

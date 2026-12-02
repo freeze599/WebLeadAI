@@ -100,7 +100,7 @@ namespace WebLeadAI.Services
                         continue;
                     }
 
-                
+
 
                     // YUMEXO — regional availability filter
 
@@ -228,21 +228,31 @@ namespace WebLeadAI.Services
                     stats.NewLeads.Add(new NewLeadNotification(title, item.Url, evaluation.Score, item.PublishedAt));
                     // Enqueue in the SAME SaveChanges as the lead: no lost notifications
                     // between commit and SMTP. Only automatic Freelancehunt discoveries.
-                    int alertThreshold = Math.Clamp(_config.GetValue("LeadNotifications:MinimumScore", 60), 0, 100);
+
+                    int alertThreshold = Math.Clamp(
+                        _config.GetValue("LeadNotifications:MinimumScore", 60),
+                        0, 100);
+
+                    int adjustedPriority = ProjectPriorityService.Calculate(lead);
+
+                    var availability = ProjectAvailabilityService.Evaluate(lead);
+
                     if (freelancehuntOnly && feed.Source == "Freelancehunt" &&
                         _config.GetValue("LeadNotifications:Enabled", false) &&
-                        evaluation.Score >= alertThreshold &&
+                        adjustedPriority >= alertThreshold &&
+                        !availability.BlocksApplication &&
                         Uri.TryCreate(item.Url, UriKind.Absolute, out var alertUri) &&
                         alertUri.Scheme == Uri.UriSchemeHttps &&
                         (alertUri.Host.Equals("freelancehunt.com", StringComparison.OrdinalIgnoreCase) ||
                          alertUri.Host.EndsWith(".freelancehunt.com", StringComparison.OrdinalIgnoreCase)))
                     {
                         emailQueued++;
+
                         _context.LeadEmailOutbox.Add(new LeadEmailOutbox
                         {
                             SourceUrl = item.Url,
                             Title = title,
-                            Score = evaluation.Score,
+                            Score = adjustedPriority,
                             PublishedAt = item.PublishedAt,
                             CreatedAtUtc = DateTime.UtcNow,
                             NextAttemptUtc = DateTime.UtcNow
@@ -250,8 +260,7 @@ namespace WebLeadAI.Services
                     }
                 }
 
-
-                if (feed.Source == "Freelancehunt")
+                    if (feed.Source == "Freelancehunt")
                 {
                     _logger.LogInformation(
                         "YUMEXO_REGION: Reģionāli nepieejami projekti: {Count}",

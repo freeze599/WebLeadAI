@@ -252,8 +252,9 @@ namespace WebLeadAI.Controllers
                     .ThenByDescending(l => l.PublishedAt),
 
                 "score_asc" => leads
-                    .OrderBy(l => l.AILeadScore)
-                    .ThenByDescending(l => l.CreatedAt),
+    .OrderBy(l => ProjectPriorityService.Calculate(l))
+    .ThenByDescending(l => l.PublishedAt)
+    .ThenByDescending(l => l.CreatedAt),
 
                 _ => leads
     .OrderByDescending(l => ProjectPriorityService.Calculate(l))

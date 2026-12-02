@@ -106,9 +106,19 @@
                     @Model.Status
                 </span>
 
-                <span class="badge bg-secondary ms-2">
-                    Vērtējums: @Model.AILeadScore / 100
-                </span>
+                
+                    @{
+                        var adjustedPriority = WebLeadAI.Services.ProjectPriorityService.Calculate(Model);
+                    }
+
+                    <span class="badge bg-@(adjustedPriority >= 75 ? "success" : adjustedPriority >= 50 ? "warning" : "secondary") ms-2">
+                        Prioritāte: @adjustedPriority / 100
+                    </span>
+
+                    <span class="badge bg-secondary ms-2">
+                        Pamata vērtējums: @Model.AILeadScore / 100
+                    </span>
+
             </div>
 
             </div>

@@ -551,13 +551,38 @@
                                     </div>
                                 }
 
-                                @if (lead.IsRegionRestricted == true)
-                                {
-                                    <div class="text-danger fw-bold">
-                                        Reģionāli nepieejams
-                                    </div>
+                                
+                                @{
+                                    var projectAvailability = ProjectAvailabilityService.Evaluate(lead);
                                 }
-                            </div>
+
+                                <div class="mt-2">
+                                    <span class="badge bg-@projectAvailability.CssClass">
+                                        @projectAvailability.Label
+                                    </span>
+
+                                    <details class="small text-muted mt-1">
+                                        <summary>Pieejamības pamatojums</summary>
+
+                                        <div>@projectAvailability.Reason</div>
+
+                                        @if (lead.ApplicationAccessCheckedAtUtc.HasValue)
+                                        {
+                                            <div class="mt-1">
+                                                Pārbaudīts:
+                                                @lead.ApplicationAccessCheckedAtUtc.Value.ToString("dd.MM.yyyy HH:mm") UTC
+                                            </div>
+                                        }
+
+                                        @if (!string.IsNullOrWhiteSpace(lead.ApplicationAccessNote))
+                                        {
+                                            <div class="mt-1">
+                                                Piezīme: @lead.ApplicationAccessNote
+                                            </div>
+                                        }
+                                    </details>
+                                </div>
+
                         </td>
 
                             <td>

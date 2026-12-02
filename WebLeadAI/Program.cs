@@ -219,17 +219,34 @@ if (args.Contains("--test-notification-policy",
             },
             Expected: false
         ),
-        (
-            Name: "Manuāli atzīmēts nepieejams projekts",
-            Lead: new WebLeadAI.Models.Lead
-            {
-                AILeadScore = 90,
-                PublishedAt = now.AddHours(-1),
-                BidCount = 5,
-                ApplicationAccessStatus = "Unavailable"
-            },
-            Expected: false
-        )
+
+(
+    Name: "Manuāli atzīmēts nepieejams projekts",
+    Lead: new WebLeadAI.Models.Lead
+    {
+        AILeadScore = 90,
+        PublishedAt = now.AddHours(-1),
+        BidCount = 5,
+        ApplicationAccessStatus = "Unavailable"
+    },
+    Expected: false
+),
+(
+    Name: "API apstiprināts slēgts projekts",
+    Lead: new WebLeadAI.Models.Lead
+    {
+        AILeadScore = 90,
+        PublishedAt = now.AddHours(-1),
+        BidCount = 5,
+        ExternalStatusId = 14,
+        IsExternallyClosed = true,
+        ExternalStatusCheckedAtUtc = now,
+        ExternalStatusReason = "Projekts slēgts pieteikumiem.",
+        ApplicationAccessStatus = "Available"
+    },
+    Expected: false
+)
+
     };
 
     int passed = 0;

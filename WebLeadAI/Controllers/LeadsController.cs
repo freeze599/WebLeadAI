@@ -109,7 +109,7 @@ namespace WebLeadAI.Controllers
 
                 var latviaNow = TimeZoneInfo.ConvertTimeFromUtc(
                     utcNow, latviaZone);
-
+                
                 leads = leads.Where(l =>
                     SourceAccessService.Evaluate(l).Code != "paid" &&
                     l.IsRegionRestricted != true &&
@@ -269,8 +269,9 @@ namespace WebLeadAI.Controllers
                     .ThenByDescending(l => l.CreatedAt),
 
                 _ => leads
-                    .OrderByDescending(l => l.AILeadScore)
-                    .ThenByDescending(l => l.CreatedAt)
+    .OrderByDescending(l => ProjectPriorityService.Calculate(l))
+    .ThenByDescending(l => l.PublishedAt)
+    .ThenByDescending(l => l.CreatedAt)
             };
 
             var reportJson =

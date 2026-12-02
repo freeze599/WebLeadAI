@@ -592,18 +592,38 @@
                                 </details>
                             </td>
 
-                            <td>
-                                <div class="wla-score" aria-label="Prioritāte @lead.AILeadScore no 100">
-                                    <strong>@lead.AILeadScore / 100</strong>
-                                    <div class="wla-score-track" aria-hidden="true"><div class="wla-score-fill @(lead.AILeadScore >= 75 ? "is-high" : lead.AILeadScore >= 50 ? "is-mid" : "is-low")" style="width:@(Math.Clamp(lead.AILeadScore, 0, 100))%"></div></div>
-                                </div>
-                                @if (lead.AILeadScore != evaluation.Score)
-                                {
-                                    <div class="small text-warning-emphasis mt-1">
-                                        Jāpārvērtē: jaunais @evaluation.Score / 100
+                           
+                        <td>
+                            @{
+                                var adjustedPriority = WebLeadAI.Services.ProjectPriorityService.Calculate(lead);
+                                var ageAdjustment = WebLeadAI.Services.ProjectPriorityService.GetAgeScore(lead.PublishedAt);
+                                var competitionAdjustment = WebLeadAI.Services.ProjectPriorityService.GetCompetitionScore(lead.BidCount);
+                            }
+
+                            <div class="wla-score" aria-label="Prioritāte @adjustedPriority no 100">
+                                <strong>@adjustedPriority / 100</strong>
+
+                                <div class="wla-score-track" aria-hidden="true">
+                                    <div class="wla-score-fill @(adjustedPriority >= 75 ? "is-high" : adjustedPriority >= 50 ? "is-mid" : "is-low")"
+                                         style="width:@(adjustedPriority)%">
                                     </div>
-                                }
-                            </td>
+                                </div>
+                            </div>
+
+                            <details class="small mt-1">
+                                <summary>Pamatojums</summary>
+                                <div>Pamata vērtējums: @lead.AILeadScore</div>
+                                <div>Aktualitāte: @ageAdjustment.ToString("+0;-0;0")</div>
+                                <div>Konkurence: @competitionAdjustment.ToString("+0;-0;0")</div>
+                            </details>
+
+                            @if (lead.AILeadScore != evaluation.Score)
+                            {
+                                <div class="small text-warning-emphasis mt-1">
+                                    Jāpārvērtē: jaunais pamata vērtējums @evaluation.Score / 100
+                                </div>
+                            }
+                        </td>
 
 
                             <td>

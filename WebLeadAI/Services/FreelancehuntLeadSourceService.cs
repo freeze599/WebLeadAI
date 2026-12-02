@@ -111,6 +111,17 @@ public sealed class FreelancehuntLeadSourceService(HttpClient client, IConfigura
                                 if (reason == "tikai Plus") plus++;
                                 else incomplete++;
                             }
+
+                            logger.LogInformation(
+                                "YUMEXO_FH: ID={Id} | Title={Title} | " +
+                                "Budget={Budget} {Currency} | Bids={Bids} | Restricted={Restricted}",
+                                item.ExternalProjectId,
+                                item.Title,
+                                item.BudgetAmount,
+                                item.BudgetCurrency,
+                                item.BidCount,
+                                item.IsRegionRestricted);
+
                             result.Items.Add(item);
                         }
                         bool hasNext = root.TryGetProperty("links", out var links) && !string.IsNullOrWhiteSpace(Text(links, "next"));
@@ -179,8 +190,46 @@ public sealed class FreelancehuntLeadSourceService(HttpClient client, IConfigura
         return JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellation));
     }
 
+    private static (decimal? Amount, string? Currency) ReadBudget(
+        JsonElement attributes)
+    {
+        if (attributes.ValueKind != JsonValueKind.Object ||
+            !attributes.TryGetProperty("budget", out var budget) ||
+            budget.ValueKind != JsonValueKind.Object)
+        {
+            return (null, null);
+        }
+
+        decimal? amount = null;
+
+        if (budget.TryGetProperty("amount", out var value))
+        {
+            if (value.ValueKind == JsonValueKind.Number &&
+                value.TryGetDecimal(out decimal numericAmount))
+            {
+                amount = numericAmount;
+            }
+            else if (value.ValueKind == JsonValueKind.String &&
+                     decimal.TryParse(
+                         value.GetString(),
+                         NumberStyles.Number,
+                         CultureInfo.InvariantCulture,
+                         out decimal parsedAmount))
+            {
+                amount = parsedAmount;
+            }
+        }
+
+        string? currency = Text(budget, "currency")?
+            .Trim()
+            .ToUpperInvariant();
+
+        return (amount, currency);
+    }
+
     private static int? Count(JsonElement attributes, string field)
     {
+
         if (attributes.ValueKind != JsonValueKind.Object || !attributes.TryGetProperty(field, out var value)) return null;
         if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int count) && count >= 0) return count;
         return null;
@@ -256,8 +305,35 @@ public sealed class FreelancehuntLeadSourceService(HttpClient client, IConfigura
             description.Length is >= 30 and <= 60000 &&
             published.HasValue && published <= now.AddMinutes(5) && published >= now.AddDays(-30) &&
             expires.HasValue && expires > now;
-        return new RssLeadItem { Title = title, Description = description, Url = url!, Source = "Freelancehunt",
-            SourceType = "Advertisement", PublishedAt = published, IsCandidate = candidate };
+
+        var budget = ReadBudget(a);
+
+        return new RssLeadItem
+        {
+            Title = title,
+            Description = description,
+            Url = url!,
+            Source = "Freelancehunt",
+            SourceType = "Advertisement",
+            PublishedAt = published,
+            IsCandidate = candidate,
+
+            // YUMEXO — structured metadata
+            ExternalProjectId = Id(project),
+            BudgetAmount = budget.Amount,
+            BudgetCurrency = budget.Currency,
+            SubmissionDeadlineUtc = expires,
+            BidCount = Count(a, "bid_count"),
+
+            // Regional access for the current Latvian agent
+            IsRegionRestricted = budget.Currency == "UAH"
+                ? true
+                : (bool?)null,
+
+            RegionRestrictionReason = budget.Currency == "UAH"
+                ? "UAH projekts pieejams tikai Ukrainā reģistrētiem speciālistiem."
+                : null
+        };
     }
 
     public static bool IsProjectUrl(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var u) &&

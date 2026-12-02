@@ -178,6 +178,7 @@ namespace WebLeadAI.Services
         }
     }
 
+
     public class RssLeadItem
     {
         public string Title { get; set; } = "";
@@ -188,10 +189,22 @@ namespace WebLeadAI.Services
         public bool IsCandidate { get; set; } = true;
         public WebLeadAI.Models.JobicyItemDiagnostics? JobicyDiagnostics { get; set; }
         public DateTime? PublishedAt { get; set; }
+
+        // YUMEXO — structured project metadata
+        public long? ExternalProjectId { get; set; }
+        public decimal? BudgetAmount { get; set; }
+        public string? BudgetCurrency { get; set; }
+        public DateTime? SubmissionDeadlineUtc { get; set; }
+        public int? BidCount { get; set; }
+
+        // Regional availability
+        public bool? IsRegionRestricted { get; set; }
+        public string? RegionRestrictionReason { get; set; }
     }
 }
 
-namespace WebLeadAI.Services
+
+    namespace WebLeadAI.Services
 {
     public class RssFeedResult
     {

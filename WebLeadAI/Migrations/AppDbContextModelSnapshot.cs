@@ -72,7 +72,20 @@ namespace WebLeadAI.Migrations
                     b.Property<long?>("ExternalProjectId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("ExternalStatusCheckedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ExternalStatusId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ExternalStatusReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("IsBookmarked")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool?>("IsExternallyClosed")
                         .HasColumnType("INTEGER");
 
                     b.Property<bool?>("IsRegionRestricted")

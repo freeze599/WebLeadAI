@@ -15,6 +15,10 @@ public sealed class FreelancehuntLeadSourceService(HttpClient client, IConfigura
     private static RssFeedResult? cached;
     private static string? cachedKey;
     private static DateTime cacheUntil;
+    private static DateTime apiBlockedUntilUtc = DateTime.MinValue;
+    private static DateTime lastApiRequestUtc = DateTime.MinValue;
+    private static readonly TimeSpan MinApiRequestInterval =
+        TimeSpan.FromMilliseconds(700);
     private const int MaxPages = 5, MaxItems = 250, MaxDetails = 35;
     private const int HighCompetitionBidCount = 100; // Warning only; not a claim that bids are closed.
     // Freelancehunt skill IDs: Website Development (96), Web Programming (99).
@@ -164,19 +168,147 @@ public sealed class FreelancehuntLeadSourceService(HttpClient client, IConfigura
         finally { Gate.Release(); }
     }
 
+    public sealed record ProjectStatusResult(
+        bool Success,
+        int? StatusId,
+        bool? IsClosed,
+        string Reason);
+
+    public async Task<ProjectStatusResult> CheckProjectStatusAsync(
+        long projectId,
+        CancellationToken cancellationToken = default)
+    {
+        if (projectId <= 0)
+        {
+            return new(false, null, null,
+                "Nederīgs projekta ID.");
+        }
+
+        string token =
+            configuration["Freelancehunt:ApiToken"]?.Trim() ?? "";
+
+        if (token.Length == 0 ||
+            token.Length > 4096 ||
+            token.Any(char.IsWhiteSpace))
+        {
+            return new(false, null, null,
+                "API atslēga nav iestatīta vai nav derīga.");
+        }
+
+        await Gate.WaitAsync(cancellationToken);
+
+        try
+        {
+            using var document = await ReadAsync(
+                Endpoint + "/" +
+                projectId.ToString(CultureInfo.InvariantCulture),
+                token,
+                cancellationToken);
+
+            var root = document.RootElement;
+
+            if (root.ValueKind != JsonValueKind.Object ||
+                !root.TryGetProperty("data", out var project) ||
+                Id(project) != projectId ||
+                !project.TryGetProperty("attributes", out var attributes) ||
+                attributes.ValueKind != JsonValueKind.Object ||
+                !attributes.TryGetProperty("status", out var status) ||
+                status.ValueKind != JsonValueKind.Object ||
+                !status.TryGetProperty("id", out var statusValue) ||
+                statusValue.ValueKind != JsonValueKind.Number ||
+                !statusValue.TryGetInt32(out int statusId) ||
+                statusId <= 0)
+            {
+                return new(false, null, null,
+                    "API atbildē nav derīga projekta statusa.");
+            }
+
+            bool isClosed = statusId != 11;
+
+            return new(
+                true,
+                statusId,
+                isClosed,
+                isClosed
+                    ? $"Projekts nav atvērts pieteikumiem (API statuss {statusId})."
+                    : "Projekts ir atvērts pieteikumiem (API statuss 11).");
+        }
+        catch (ImportException ex)
+        {
+            return new(false, null, null, ex.Message);
+        }
+        catch (OperationCanceledException)
+            when (!cancellationToken.IsCancellationRequested)
+        {
+            return new(false, null, null,
+                "API atbildes gaidīšanas laiks pārsniegts.");
+        }
+        catch (HttpRequestException)
+        {
+            return new(false, null, null,
+                "Neizdevās savienoties ar Freelancehunt API.");
+        }
+        catch (JsonException)
+        {
+            return new(false, null, null,
+                "API atgrieza nederīgu JSON.");
+        }
+        finally
+        {
+            Gate.Release();
+        }
+    }
+
+
     private async Task<JsonDocument> ReadAsync(string url, string token, CancellationToken cancellation)
     {
+        var remaining = apiBlockedUntilUtc - DateTime.UtcNow;
+
+        if (remaining > TimeSpan.Zero)
+        {
+            throw new ImportException(
+                "Freelancehunt API pieprasījumi uz laiku apturēti.",
+                remaining);
+        }
+
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.Accept.ParseAdd("application/json");
         request.Headers.AcceptLanguage.ParseAdd("en");
-        using var response = await client.SendAsync(request, cancellation);
+
+        var elapsed = DateTime.UtcNow - lastApiRequestUtc;
+
+        if (elapsed < MinApiRequestInterval)
+        {
+            await Task.Delay(
+                MinApiRequestInterval - elapsed,
+                cancellation);
+        }
+
+        lastApiRequestUtc = DateTime.UtcNow;
+
+        using var response = await client.SendAsync(
+            request, cancellation);
+
+
         if (response.StatusCode == HttpStatusCode.TooManyRequests)
         {
             var delay = response.Headers.RetryAfter?.Delta ??
-                (response.Headers.RetryAfter?.Date - DateTimeOffset.UtcNow) ?? TimeSpan.FromMinutes(30);
-            throw new ImportException("Freelancehunt pieprasījumu limits sasniegts. Imports uz laiku apturēts.", delay > TimeSpan.FromMinutes(2) ? delay : TimeSpan.FromMinutes(2));
+                (response.Headers.RetryAfter?.Date - DateTimeOffset.UtcNow) ??
+                TimeSpan.FromMinutes(30);
+
+            if (delay < TimeSpan.FromMinutes(2))
+            {
+                delay = TimeSpan.FromMinutes(2);
+            }
+
+            apiBlockedUntilUtc = DateTime.UtcNow.Add(delay);
+
+            throw new ImportException(
+                "Freelancehunt pieprasījumu limits sasniegts. API pārbaudes uz laiku apturētas.",
+                delay);
         }
+
         if (response.StatusCode == HttpStatusCode.Unauthorized)
             throw new ImportException("Freelancehunt noraidīja API atslēgu (401). Pārbaudi lokāli saglabāto atslēgu.");
         if (response.StatusCode == HttpStatusCode.Forbidden)

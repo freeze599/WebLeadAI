@@ -143,6 +143,31 @@ builder.Services.AddHostedService<LeadEmailOutboxWorker>();
 var app = builder.Build();
 
 
+if (args.Contains("--test-project-status",
+    StringComparer.OrdinalIgnoreCase))
+{
+    using var scope = app.Services.CreateScope();
+
+    var service = scope.ServiceProvider
+        .GetRequiredService<FreelancehuntLeadSourceService>();
+
+    const long projectId = 1667453;
+
+    Console.WriteLine("YUMEXO — projekta statusa pārbaude");
+    Console.WriteLine($"Projekta ID: {projectId}");
+
+    var result = await service.CheckProjectStatusAsync(projectId);
+
+    Console.WriteLine($"Pārbaude veiksmīga: {result.Success}");
+    Console.WriteLine($"API statuss: {result.StatusId?.ToString() ?? "Nav zināms"}");
+    Console.WriteLine($"Projekts slēgts: {result.IsClosed?.ToString() ?? "Nav zināms"}");
+    Console.WriteLine($"Pamatojums: {result.Reason}");
+
+    Environment.ExitCode = result.Success ? 0 : 1;
+
+    return;
+}
+
 if (args.Contains("--test-notification-policy",
     StringComparer.OrdinalIgnoreCase))
 {

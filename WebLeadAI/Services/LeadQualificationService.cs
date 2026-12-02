@@ -325,8 +325,34 @@ namespace WebLeadAI.Services
                 "імпорт товарів", "завантаження товарів"
             };
 
+
+            // YUMEXO 1.3 — WordPress multilingual recognition
+            text = Regex.Replace(
+                text,
+                @"\b(?:ворд\s*пр[еэ]с{1,2}|word\s+press)\b",
+                "wordpress",
+                RegexOptions.IgnoreCase);
+
+            heading = Regex.Replace(
+                heading,
+                @"\b(?:ворд\s*пр[еэ]с{1,2}|word\s+press)\b",
+                "wordpress",
+                RegexOptions.IgnoreCase);
+
+            buildWords = buildWords.Concat(new[]
+            {
+    "натягнути шаблон",
+    "натянуть шаблон",
+    "встановити шаблон",
+    "установить шаблон",
+    "створити сайт",
+    "зробити сайт",
+    "сделать сайт"
+}).ToArray();
+
             bool hasWebsite = HasAny(text, websiteWords);
             bool hasRequest = HasAny(text, requestWords);
+
             // Latviskos virsrakstos starp vietni un darbu var būt otrs objekts.
             // Atļauj konkrētus saistītus objektus, nevis patvaļīgu tekstu.
             const string lvWebsiteObject = @"\b(?:mājas\s?lapas|tīmekļa vietnes|tīmekļvietnes|interneta vietnes)(?:\s+un\s+(?:vizuālās identitātes|dizaina))?\s+";
@@ -398,11 +424,17 @@ namespace WebLeadAI.Services
             {
                 "asp.net", ".net core", "blazor", "c#", "asp net"
             });
+
             bool hasCms = HasAny(text, new[]
             {
-                "wordpress", "woocommerce", "shopify", "prestashop", "joomla", "wix",
-                "opencart", "open cart", "опенкарт", "опен карт"
-            });
+    "wordpress", "woocommerce", "shopify",
+    "prestashop", "joomla", "wix",
+    "opencart", "open cart",
+    "опенкарт", "опен карт",
+    "hubspot", "drupal", "magento",
+    "bitrix", "битрикс", "бітрікс"
+});
+
             bool hasMarketplace = HasAny(text, new[]
             {
                 "marketplace", "multi-vendor", "multi vendor", "multivendor",
@@ -441,11 +473,38 @@ namespace WebLeadAI.Services
                 skill = Math.Min(skill, hasDotNet ? 60 : 45);
                 skillReasons.Add("Daudzpusēja tirdzniecības/pakalpojumu platforma — jāizvērtē apjoms un integrācijas");
             }
+
+            bool hasWix = Regex.IsMatch(text, @"\bwix\b");
+
+            bool hasOtherCms = HasAny(text, new[]
+            {
+    "wordpress", "woocommerce", "shopify",
+    "prestashop", "joomla",
+    "opencart", "open cart",
+    "опенкарт", "опен карт",
+    "hubspot", "drupal", "magento",
+    "bitrix", "битрикс", "бітрікс"
+});
+
             if (hasCms)
             {
-                skill = Math.Min(skill, 25);
-                skillReasons.Add("Minēta CMS platforma ārpus pamatprasmēm — zema prioritāte līdz manuālai pārbaudei");
+                if (hasWix && !hasOtherCms)
+                {
+                    skill = Math.Max(skill, 65);
+                    skillReasons.Add(
+                        "Wix — ir praktiska pieredze; projekta apjoms jāpārbauda");
+
+                    if (hasMarketplace)
+                        skill = Math.Min(skill, hasDotNet ? 60 : 45);
+                }
+                else
+                {
+                    skill = Math.Min(skill, 25);
+                    skillReasons.Add(
+                        "Minēta CMS platforma ārpus pamatprasmēm — nepieciešama manuāla pārbaude");
+                }
             }
+
             skill = Math.Clamp(skill, 0, 100);
 
             // Atlase saglabājas pēc pasūtījuma ticamības; prioritāte: 30% pasūtījums, 70% prasmes.

@@ -53,5 +53,28 @@ namespace WebLeadAI.Models
         // Kad sludinājums publicēts sākotnējā avotā.
         // Null nozīmē, ka datums nav zināms.
         public DateTime? PublishedAt { get; set; }
+
+        // YUMEXO — structured project metadata
+
+        public long? ExternalProjectId { get; set; }
+
+        public decimal? BudgetAmount { get; set; }
+
+        [StringLength(3)]
+        public string? BudgetCurrency { get; set; }
+
+        public DateTime? SubmissionDeadlineUtc { get; set; }
+
+        public int? BidCount { get; set; }
+
+        // Regional availability
+
+        public bool? IsRegionRestricted { get; set; }
+
+        [StringLength(500)]
+        public string? RegionRestrictionReason { get; set; }
+
+        public DateTime? LastVerifiedAtUtc { get; set; }
+
     }
 }

@@ -90,12 +90,28 @@ namespace WebLeadAI.Services
                 int nonCandidates = 0;
                 int qualificationRejected = 0;
                 int emailQueued = 0;
+                int regionRestricted = 0;
 
                 foreach (var item in feed.Items)
                 {
                     if (string.IsNullOrWhiteSpace(item.Url))
                     {
                         missingUrls++;
+                        continue;
+                    }
+
+                    // YUMEXO — regional availability filter
+                    if (feed.Source == "Freelancehunt" &&
+                        item.IsRegionRestricted == true)
+                    {
+                        regionRestricted++;
+                        stats.Rejected++;
+
+                        _logger.LogInformation(
+                            "YUMEXO_REGION: Izlaists projekts ID={Id}, Currency={Currency}",
+                            item.ExternalProjectId,
+                            item.BudgetCurrency);
+
                         continue;
                     }
 
@@ -219,8 +235,13 @@ namespace WebLeadAI.Services
                     }
                 }
 
+
                 if (feed.Source == "Freelancehunt")
                 {
+                    _logger.LogInformation(
+                        "YUMEXO_REGION: Reģionāli nepieejami projekti: {Count}",
+                        regionRestricted);
+
                     _logger.LogInformation(
                         "FH_DIAG ATLASE: režīms={Mode}, nolasīti={Read}, kandidātaStatussNoraidīts={NonCandidates}, " +
                         "bezURL={MissingUrls}, kvalifikācijāNoraidīti={QualificationRejected}, " +
@@ -233,26 +254,27 @@ namespace WebLeadAI.Services
                 }
             }
 
+
             await _context.SaveChangesAsync();
 
             return report;
         }
 
         // Maksas avotu filtrs attiecas tikai uz jaunu importu; esošās DB rindas nemaina.
-    // Host tiek salīdzināts precīzi (ar www), nevis pēc URL teksta fragmenta.
-    private static bool IsExcludedPaidSource(string? source, string url)
-    {
-        var excludedSources = new[] { "Codeur", "Freelancer", "Freelance.ua" };
-        if (excludedSources.Any(s => string.Equals(source, s, StringComparison.OrdinalIgnoreCase)))
-            return true;
+        // Host tiek salīdzināts precīzi (ar www), nevis pēc URL teksta fragmenta.
+        private static bool IsExcludedPaidSource(string? source, string url)
+        {
+            var excludedSources = new[] { "Codeur", "Freelancer", "Freelance.ua" };
+            if (excludedSources.Any(s => string.Equals(source, s, StringComparison.OrdinalIgnoreCase)))
+                return true;
 
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
-            return false;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+                return false;
 
-        string host = uri.IdnHost.ToLowerInvariant();
-        return host is "codeur.com" or "www.codeur.com"
-            or "freelancer.com" or "www.freelancer.com"
-            or "freelance.ua" or "www.freelance.ua";
+            string host = uri.IdnHost.ToLowerInvariant();
+            return host is "codeur.com" or "www.codeur.com"
+                or "freelancer.com" or "www.freelancer.com"
+                or "freelance.ua" or "www.freelance.ua";
         }
     }
 

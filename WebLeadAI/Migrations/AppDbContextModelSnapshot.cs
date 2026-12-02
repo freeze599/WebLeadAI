@@ -26,6 +26,16 @@ namespace WebLeadAI.Migrations
                     b.Property<int>("AILeadScore")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("BidCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal?>("BudgetAmount")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("BudgetCurrency")
+                        .HasMaxLength(3)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("BuyerName")
                         .HasMaxLength(300)
                         .HasColumnType("TEXT");
@@ -48,10 +58,19 @@ namespace WebLeadAI.Migrations
                     b.Property<decimal?>("EstimatedBudget")
                         .HasColumnType("TEXT");
 
+                    b.Property<long?>("ExternalProjectId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("IsBookmarked")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool?>("IsRegionRestricted")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime?>("LastContactedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LastVerifiedAtUtc")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("ProposalDraft")
@@ -68,6 +87,10 @@ namespace WebLeadAI.Migrations
                     b.Property<DateTime?>("PublishedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("RegionRestrictionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("SourceType")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -82,6 +105,9 @@ namespace WebLeadAI.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime?>("SubmissionDeadline")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("SubmissionDeadlineUtc")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Website")

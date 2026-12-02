@@ -229,18 +229,16 @@ namespace WebLeadAI.Services
                     // Enqueue in the SAME SaveChanges as the lead: no lost notifications
                     // between commit and SMTP. Only automatic Freelancehunt discoveries.
 
-                    int alertThreshold = Math.Clamp(
-                        _config.GetValue("LeadNotifications:MinimumScore", 60),
-                        0, 100);
 
-                    int adjustedPriority = ProjectPriorityService.Calculate(lead);
+                    int alertThreshold = _config.GetValue(
+                        "LeadNotifications:MinimumScore", 60);
 
-                    var availability = ProjectAvailabilityService.Evaluate(lead);
+                    var notification = LeadNotificationPolicy.Evaluate(
+                        lead, alertThreshold);
 
                     if (freelancehuntOnly && feed.Source == "Freelancehunt" &&
                         _config.GetValue("LeadNotifications:Enabled", false) &&
-                        adjustedPriority >= alertThreshold &&
-                        !availability.BlocksApplication &&
+                        notification.ShouldNotify &&
                         Uri.TryCreate(item.Url, UriKind.Absolute, out var alertUri) &&
                         alertUri.Scheme == Uri.UriSchemeHttps &&
                         (alertUri.Host.Equals("freelancehunt.com", StringComparison.OrdinalIgnoreCase) ||
@@ -252,7 +250,7 @@ namespace WebLeadAI.Services
                         {
                             SourceUrl = item.Url,
                             Title = title,
-                            Score = adjustedPriority,
+                            Score = notification.Priority,
                             PublishedAt = item.PublishedAt,
                             CreatedAtUtc = DateTime.UtcNow,
                             NextAttemptUtc = DateTime.UtcNow

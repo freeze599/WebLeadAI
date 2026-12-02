@@ -87,5 +87,17 @@ namespace WebLeadAI.Models
         [StringLength(500)]
         public string? ApplicationAccessNote { get; set; }
 
+
+        // YUMEXO 1.7 — automatic external project status
+
+        public int? ExternalStatusId { get; set; }
+
+        public bool? IsExternallyClosed { get; set; }
+
+        public DateTime? ExternalStatusCheckedAtUtc { get; set; }
+
+        [StringLength(500)]
+        public string? ExternalStatusReason { get; set; }
+
     }
 }

@@ -142,6 +142,109 @@ builder.Services.AddHostedService<LeadEmailOutboxWorker>();
 
 var app = builder.Build();
 
+
+if (args.Contains("--test-notification-policy",
+    StringComparer.OrdinalIgnoreCase))
+{
+    var now = DateTime.UtcNow;
+    const int minimumScore = 60;
+
+    var scenarios = new[]
+    {
+        (
+            Name: "Svaigs projekts ar mazu konkurenci",
+            Lead: new WebLeadAI.Models.Lead
+            {
+                AILeadScore = 55,
+                PublishedAt = now.AddHours(-2),
+                BidCount = 5
+            },
+            Expected: true
+        ),
+        (
+            Name: "Vecs projekts ar lielu konkurenci",
+            Lead: new WebLeadAI.Models.Lead
+            {
+                AILeadScore = 67,
+                PublishedAt = now.AddDays(-20),
+                BidCount = 200
+            },
+            Expected: false
+        ),
+        (
+            Name: "Reģionāli ierobežots projekts",
+            Lead: new WebLeadAI.Models.Lead
+            {
+                AILeadScore = 90,
+                PublishedAt = now.AddHours(-1),
+                BidCount = 3,
+                IsRegionRestricted = true
+            },
+            Expected: false
+        ),
+        (
+            Name: "Projekts ar beigušos termiņu",
+            Lead: new WebLeadAI.Models.Lead
+            {
+                AILeadScore = 90,
+                PublishedAt = now.AddHours(-2),
+                BidCount = 5,
+                SubmissionDeadlineUtc = now.AddHours(-1)
+            },
+            Expected: false
+        ),
+        (
+            Name: "Manuāli atzīmēts nepieejams projekts",
+            Lead: new WebLeadAI.Models.Lead
+            {
+                AILeadScore = 90,
+                PublishedAt = now.AddHours(-1),
+                BidCount = 5,
+                ApplicationAccessStatus = "Unavailable"
+            },
+            Expected: false
+        )
+    };
+
+    int passed = 0;
+
+    Console.WriteLine("YUMEXO — e-pasta atlases tests");
+    Console.WriteLine($"Minimālā prioritāte: {minimumScore}");
+    Console.WriteLine();
+
+    foreach (var scenario in scenarios)
+    {
+        var result = LeadNotificationPolicy.Evaluate(
+            scenario.Lead, minimumScore);
+
+        bool success =
+            result.ShouldNotify == scenario.Expected;
+
+        if (success)
+            passed++;
+
+        Console.WriteLine(
+            $"[{(success ? "PASS" : "FAIL")}] {scenario.Name}");
+
+        Console.WriteLine(
+            $"  Prioritāte: {result.Priority}/100");
+
+        Console.WriteLine(
+            $"  Pamatojums: {result.Reason}");
+
+        Console.WriteLine();
+    }
+
+    Console.WriteLine(
+        $"Testu rezultāts: {passed}/{scenarios.Length}");
+
+    Environment.ExitCode =
+        passed == scenarios.Length ? 0 : 1;
+
+    return;
+}
+
+
 // One-time password-hash generation. Never saves or logs the plaintext password.
 // This exits before any hosted services start or database is accessed.
 if (args.Contains("--generate-admin-hash", StringComparer.OrdinalIgnoreCase))

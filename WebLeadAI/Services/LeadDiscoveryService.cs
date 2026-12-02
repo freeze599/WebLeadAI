@@ -100,12 +100,22 @@ namespace WebLeadAI.Services
                         continue;
                     }
 
+                
+
                     // YUMEXO — regional availability filter
+
                     if (feed.Source == "Freelancehunt" &&
                         item.IsRegionRestricted == true)
                     {
                         regionRestricted++;
                         stats.Rejected++;
+
+                        // Update existing restricted projects without deleting history.
+                        if (knownUrls.TryGetValue(item.Url, out var restrictedLead))
+                        {
+                            UpdateProjectMetadata(
+                                restrictedLead, item, feed.FetchedAtUtc);
+                        }
 
                         _logger.LogInformation(
                             "YUMEXO_REGION: Izlaists projekts ID={Id}, Currency={Currency}",
@@ -114,6 +124,7 @@ namespace WebLeadAI.Services
 
                         continue;
                     }
+
 
                     // Drošības filtrs: nepieļaujam maksas avotu projektu importu,
                     // pat ja tos nākotnē kļūdaini atjauno kādā RSS plūsmā.
@@ -153,6 +164,8 @@ namespace WebLeadAI.Services
                         out var existingLead))
                     {
                         stats.Duplicates++;
+                        UpdateProjectMetadata(
+    existingLead, item, feed.FetchedAtUtc);
 
                         // Papildina trūkstošu publicēšanas datumu.
                         // Nemaina statusu un iepriekšējo vērtējumu.
@@ -206,6 +219,8 @@ namespace WebLeadAI.Services
                     };
 
                     ProcurementFields.FillMissing(lead, item.Description);
+                    UpdateProjectMetadata(
+    lead, item, feed.FetchedAtUtc);
                     _context.Leads.Add(lead);
                     knownUrls[item.Url] = lead;
 
@@ -262,6 +277,30 @@ namespace WebLeadAI.Services
 
         // Maksas avotu filtrs attiecas tikai uz jaunu importu; esošās DB rindas nemaina.
         // Host tiek salīdzināts precīzi (ar www), nevis pēc URL teksta fragmenta.
+
+
+        private static void UpdateProjectMetadata(
+            Lead lead,
+            RssLeadItem item,
+            DateTime? fetchedAtUtc)
+        {
+            if (item.Source != "Freelancehunt")
+                return;
+
+            lead.ExternalProjectId =
+                item.ExternalProjectId ?? lead.ExternalProjectId;
+
+            lead.BudgetAmount = item.BudgetAmount;
+            lead.BudgetCurrency = item.BudgetCurrency;
+            lead.SubmissionDeadlineUtc = item.SubmissionDeadlineUtc;
+            lead.BidCount = item.BidCount;
+
+            lead.IsRegionRestricted = item.IsRegionRestricted;
+            lead.RegionRestrictionReason = item.RegionRestrictionReason;
+
+            lead.LastVerifiedAtUtc = fetchedAtUtc;
+        }
+
         private static bool IsExcludedPaidSource(string? source, string url)
         {
             var excludedSources = new[] { "Codeur", "Freelancer", "Freelance.ua" };

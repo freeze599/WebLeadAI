@@ -96,8 +96,31 @@ namespace WebLeadAI.Controllers
                 "project" => leads.Where(l => l.SourceType != JobicyLeadSourceService.ContractType && l.SourceType != "Procurement"),
                 _ => leads
             };
+
+
             if (access == "active")
-                leads = leads.Where(l => SourceAccessService.Evaluate(l).Code != "paid");
+            {
+                var utcNow = DateTime.UtcNow;
+
+                var latviaZone = TimeZoneInfo.FindSystemTimeZoneById(
+                    OperatingSystem.IsWindows()
+                        ? "FLE Standard Time"
+                        : "Europe/Riga");
+
+                var latviaNow = TimeZoneInfo.ConvertTimeFromUtc(
+                    utcNow, latviaZone);
+
+                leads = leads.Where(l =>
+                    SourceAccessService.Evaluate(l).Code != "paid" &&
+                    l.IsRegionRestricted != true &&
+                    (!l.SubmissionDeadlineUtc.HasValue ||
+                     l.SubmissionDeadlineUtc.Value > utcNow) &&
+                    (l.SourceType != "Procurement" ||
+                     !l.SubmissionDeadline.HasValue ||
+                     l.SubmissionDeadline.Value > latviaNow));
+            }
+
+
             else if (access is "free" or "paid" or "unknown")
                 leads = leads.Where(l => access == "free" ? SourceAccessService.Evaluate(l).NoUpfrontPayment
                     : SourceAccessService.Evaluate(l).Code == access);

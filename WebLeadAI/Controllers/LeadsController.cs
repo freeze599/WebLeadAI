@@ -102,22 +102,9 @@ namespace WebLeadAI.Controllers
             {
                 var utcNow = DateTime.UtcNow;
 
-                var latviaZone = TimeZoneInfo.FindSystemTimeZoneById(
-                    OperatingSystem.IsWindows()
-                        ? "FLE Standard Time"
-                        : "Europe/Riga");
-
-                var latviaNow = TimeZoneInfo.ConvertTimeFromUtc(
-                    utcNow, latviaZone);
-                
                 leads = leads.Where(l =>
                     SourceAccessService.Evaluate(l).Code != "paid" &&
-                    l.IsRegionRestricted != true &&
-                    (!l.SubmissionDeadlineUtc.HasValue ||
-                     l.SubmissionDeadlineUtc.Value > utcNow) &&
-                    (l.SourceType != "Procurement" ||
-                     !l.SubmissionDeadline.HasValue ||
-                     l.SubmissionDeadline.Value > latviaNow));
+                    !ProjectAvailabilityService.Evaluate(l, utcNow).BlocksApplication);
             }
 
 
@@ -239,18 +226,18 @@ namespace WebLeadAI.Controllers
                     .Select(x => x.Lead);
             }
             else
-            if (sort == "solo")
-            {
-                leads = withSolo
-                    .OrderBy(x => SoloRank(x.Assessment.Level))
-                    .ThenByDescending(x => x.Lead.AILeadScore)
-                    .ThenByDescending(x => x.Lead.CreatedAt)
-                    .Select(x => x.Lead);
-            }
-            else
-            {
-                leads = withSolo.Select(x => x.Lead);
-            }
+                if (sort == "solo")
+                {
+                    leads = withSolo
+                        .OrderBy(x => SoloRank(x.Assessment.Level))
+                        .ThenByDescending(x => x.Lead.AILeadScore)
+                        .ThenByDescending(x => x.Lead.CreatedAt)
+                        .Select(x => x.Lead);
+                }
+                else
+                {
+                    leads = withSolo.Select(x => x.Lead);
+                }
 
             leads = sort is "solo" or "actionable" ? leads : sort switch
             {
@@ -628,6 +615,59 @@ namespace WebLeadAI.Controllers
             return View(results);
         }
 
+
+    
+
+    
+[HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateApplicationAccess(
+    int id,
+    string? accessStatus,
+    string? note,
+    string? returnUrl)
+        {
+            if (accessStatus is not (null or "" or
+                "Available" or "Unavailable" or "Closed"))
+            {
+                return BadRequest("Nederīgs pieejamības statuss.");
+            }
+
+            note = note?.Trim();
+
+            if (note?.Length > 500)
+            {
+                return BadRequest("Piezīme nedrīkst pārsniegt 500 rakstzīmes.");
+            }
+
+            var lead = await _context.Leads.FindAsync(id);
+
+            if (lead == null)
+                return NotFound();
+
+            lead.ApplicationAccessStatus =
+                string.IsNullOrEmpty(accessStatus) ? null : accessStatus;
+
+            lead.ApplicationAccessCheckedAtUtc =
+                lead.ApplicationAccessStatus == null
+                    ? null
+                    : DateTime.UtcNow;
+
+            lead.ApplicationAccessNote =
+                lead.ApplicationAccessStatus == null
+                    ? null
+                    : note;
+
+            await _context.SaveChangesAsync();
+
+            if (!string.IsNullOrWhiteSpace(returnUrl) &&
+                Url.IsLocalUrl(returnUrl))
+            {
+                return LocalRedirect(returnUrl);
+            }
+
+            return RedirectToAction(nameof(Index));
+        }
 
     }
 }

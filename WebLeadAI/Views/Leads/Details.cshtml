@@ -7,6 +7,7 @@
     string displayDescription = LeadContentText.ToPlainText(Model.Description);
     var soloFit = SoloFitService.Evaluate(Model);
     var sourceAccess = SourceAccessService.Evaluate(Model);
+    var projectAvailability = ProjectAvailabilityService.Evaluate(Model);
     // IUB paziņojumu kopsavilkuma lauki jau atrodas Description; bez datubāzes migrācijas.
     bool isProcurement = Model.SourceType == "Procurement";
     string? procurementBudget = null;
@@ -210,6 +211,84 @@
         <div class="card-body p-4">
 
             <h5 class="mb-3">Projekta izvērtēšana</h5>
+            <div class="border rounded p-3 mb-3">
+
+                <h5 class="mb-2">Projekta pieejamība</h5>
+
+                <p class="small text-muted mb-3">
+                    Manuāli pārbaudi, vai konkrētajam projektam
+                    iespējams pieteikties.
+                </p>
+
+                <div class="alert alert-@projectAvailability.CssClass small">
+                    <strong>@projectAvailability.Label</strong>
+                    <div>@projectAvailability.Reason</div>
+                </div>
+
+                <form asp-action="UpdateApplicationAccess" method="post">
+                    @Html.AntiForgeryToken()
+
+                    <input type="hidden" name="id" value="@Model.Id" />
+
+                    <input type="hidden" name="returnUrl"
+                           value="@Url.Action("Details", new { id = Model.Id })" />
+
+                    <label for="accessStatus" class="form-label">
+                        Pieejamības statuss
+                    </label>
+
+                    <select id="accessStatus" name="accessStatus"
+                            class="form-select mb-3">
+
+                        <option value=""
+                                selected="@(string.IsNullOrEmpty(Model.ApplicationAccessStatus))">
+                            Nav pārbaudīts
+                        </option>
+
+                        <option value="Available"
+                                selected="@(Model.ApplicationAccessStatus == "Available")">
+                            Pieejams
+                        </option>
+
+                        <option value="Unavailable"
+                                selected="@(Model.ApplicationAccessStatus == "Unavailable")">
+                            Nav pieejams
+                        </option>
+
+                        <option value="Closed"
+                                selected="@(Model.ApplicationAccessStatus == "Closed")">
+                            Projekts slēgts
+                        </option>
+
+                    </select>
+
+                    <label for="accessNote" class="form-label">
+                        Pārbaudes piezīme
+                    </label>
+
+                    <textarea id="accessNote"
+                              name="note"
+                              class="form-control mb-3"
+                              rows="2"
+                              maxlength="500"
+                              placeholder="Piemēram, pieteikums veiksmīgi iesniegts.">@Model.ApplicationAccessNote</textarea>
+
+                    @if (Model.ApplicationAccessCheckedAtUtc.HasValue)
+                    {
+                        <p class="small text-muted">
+                            Pēdējā manuālā pārbaude:
+                            @Model.ApplicationAccessCheckedAtUtc.Value.ToString("dd.MM.yyyy HH:mm") UTC
+                        </p>
+                    }
+
+                    <button type="submit"
+                            class="btn btn-outline-success">
+                        Saglabāt pieejamību
+                    </button>
+
+                </form>
+            </div>
+
             <div class="border rounded p-3 mb-3">
                 <p class="small text-muted mb-2">
                     Pēc pieteikuma nosūtīšanas oriģinālajā platformā vai e-pastā

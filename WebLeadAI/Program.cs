@@ -137,6 +137,7 @@ builder.Services.AddHttpClient<FreelancehuntLeadSourceService>(client =>
 // Single-process gate and background Freelancehunt-only discovery.
 builder.Services.AddSingleton<DiscoveryRunState>();
 builder.Services.AddSingleton<NewLeadEmailNotifier>();
+builder.Services.AddScoped<ExternalProjectStatusService>();
 builder.Services.AddHostedService<AutomaticFreelancehuntService>();
 builder.Services.AddHostedService<LeadEmailOutboxWorker>();
 

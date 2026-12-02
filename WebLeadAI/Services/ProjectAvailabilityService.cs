@@ -13,6 +13,17 @@ public static class ProjectAvailabilityService
     {
         var now = utcNow ?? DateTime.UtcNow;
 
+        if (lead.IsExternallyClosed == true)
+        {
+            return new(
+                "Projekts slēgts (API)",
+                lead.ExternalStatusReason ??
+                    "Ārējā platformā projekts vairs nav atvērts pieteikumiem.",
+                "warning",
+                true);
+        }
+
+
         if (lead.IsRegionRestricted == true)
         {
             var reason = string.IsNullOrWhiteSpace(lead.RegionRestrictionReason)

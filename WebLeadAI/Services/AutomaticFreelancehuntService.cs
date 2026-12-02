@@ -56,10 +56,27 @@ public sealed class AutomaticFreelancehuntService(
                     {
                         using var scope = scopes.CreateScope();
                         var discovery = scope.ServiceProvider.GetRequiredService<LeadDiscoveryService>();
+
                         var report = await discovery.DiscoverFreelancehuntAsync();
                         var fh = report.FirstOrDefault(x => x.Source == "Freelancehunt");
                         int added = report.Sum(x => x.Added);
                         string? message = fh?.Error;
+
+                        // YUMEXO 1.7 — automatic external project verification
+                        if (fh is not null && fh.Error is null)
+                        {
+                            using var verificationScope = scopes.CreateScope();
+
+                            var statusService = verificationScope.ServiceProvider
+                                .GetRequiredService<ExternalProjectStatusService>();
+
+                            int verified = await statusService.VerifyAsync(stoppingToken);
+
+                            logger.LogInformation(
+                                "YUMEXO_STATUS: automātiskā pārbaude pabeigta. Pārbaudīti: {Verified}",
+                                verified);
+                        }
+
                         // Notification queue rows were committed atomically with new leads.
                         // A separate worker retries SMTP delivery without repeating discovery.
                         state.Record(added, message);

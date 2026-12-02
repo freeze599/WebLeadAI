@@ -76,5 +76,16 @@ namespace WebLeadAI.Models
 
         public DateTime? LastVerifiedAtUtc { get; set; }
 
+
+        // YUMEXO 1.4 — manually verified project access
+
+        [StringLength(20)]
+        public string? ApplicationAccessStatus { get; set; }
+
+        public DateTime? ApplicationAccessCheckedAtUtc { get; set; }
+
+        [StringLength(500)]
+        public string? ApplicationAccessNote { get; set; }
+
     }
 }

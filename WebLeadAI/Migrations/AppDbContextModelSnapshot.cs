@@ -26,6 +26,17 @@ namespace WebLeadAI.Migrations
                     b.Property<int>("AILeadScore")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("ApplicationAccessCheckedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ApplicationAccessNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ApplicationAccessStatus")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
                     b.Property<int?>("BidCount")
                         .HasColumnType("INTEGER");
 

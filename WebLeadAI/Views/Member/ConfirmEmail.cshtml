@@ -1,0 +1,96 @@
+﻿@model bool
+
+@{
+    ViewData["Title"] = "Email verification";
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1" />
+
+    <meta name="referrer" content="no-referrer" />
+
+    <title>Email verification — YUMEXO</title>
+
+    <link rel="stylesheet"
+          href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+</head>
+<body class="bg-light">
+
+    <main class="container py-5">
+
+        <div class="mx-auto text-center"
+             style="max-width: 440px;">
+
+            <h1 class="fw-bold">YUMEXO</h1>
+
+            <p class="text-muted mb-4">
+                Create. Connect. Grow.
+            </p>
+
+            <div class="card border-0 shadow-sm">
+
+                <div class="card-body p-5">
+
+                    @if (Model)
+                    {
+                        <div class="text-success mb-3"
+                             style="font-size: 48px;">
+                            &#10003;
+                        </div>
+
+                        <h2 class="h4 mb-3">
+                            Email verified
+                        </h2>
+
+                        <p class="text-muted">
+                            Your email address has been
+                            successfully verified.
+                            You can now sign in to YUMEXO.
+                        </p>
+
+                        <a asp-controller="Member"
+                           asp-action="Login"
+                           class="btn w-100"
+                           style="background:#111E2C;
+                            color:#D8BB80;">
+                            Sign in
+                        </a>
+                    }
+                    else
+                    {
+                        <div class="text-danger mb-3"
+                             style="font-size: 48px;">
+                            &#10007;
+                        </div>
+
+                        <h2 class="h4 mb-3">
+                            Verification unsuccessful
+                        </h2>
+
+                        <p class="text-muted">
+                            The verification link is
+                            invalid or has expired.
+                        </p>
+
+                        <a asp-controller="Member"
+                           asp-action="Login"
+                           class="btn btn-outline-secondary w-100">
+                            Back to sign in
+                        </a>
+                    }
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
+</body>
+</html>

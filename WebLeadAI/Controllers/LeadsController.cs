@@ -5,9 +5,11 @@ using Microsoft.EntityFrameworkCore;
 using WebLeadAI.Data;
 using WebLeadAI.Models;
 using WebLeadAI.Services;
+using Microsoft.AspNetCore.Authorization;
 
 namespace WebLeadAI.Controllers
 {
+    [Authorize(Policy = "AdminOnly")]
     public class LeadsController : Controller
     {
         private readonly AppDbContext _context;

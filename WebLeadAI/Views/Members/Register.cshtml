@@ -1,0 +1,108 @@
+﻿@model WebLeadAI.Models.RegisterViewModel
+
+@{
+    ViewData["Title"] = "Create account";
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1" />
+
+    <title>Create account — YUMEXO</title>
+
+    <link rel="stylesheet"
+          href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+</head>
+<body class="bg-light">
+
+    <main class="container py-5">
+
+        <div class="mx-auto" style="max-width: 440px;">
+
+            <div class="text-center mb-4">
+                <h1 class="fw-bold">YUMEXO</h1>
+                <p class="text-muted">
+                    Create. Connect. Grow.
+                </p>
+            </div>
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-4">
+
+                    <h2 class="h4 mb-4">
+                        Create your account
+                    </h2>
+
+                    <form asp-controller="Member"
+                          asp-action="Register"
+                          method="post">
+
+                        @Html.AntiForgeryToken()
+
+                        <div asp-validation-summary="ModelOnly"
+                             class="text-danger mb-3">
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="Email"
+                                   class="form-label"></label>
+
+                            <input asp-for="Email"
+                                   class="form-control"
+                                   autocomplete="email" />
+
+                            <span asp-validation-for="Email"
+                                  class="text-danger"></span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="Password"
+                                   class="form-label"></label>
+
+                            <input asp-for="Password"
+                                   class="form-control"
+                                   autocomplete="new-password" />
+
+                            <span asp-validation-for="Password"
+                                  class="text-danger"></span>
+
+                            <div class="form-text">
+                                At least 10 characters, uppercase,
+                                lowercase and a number.
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label asp-for="ConfirmPassword"
+                                   class="form-label"></label>
+
+                            <input asp-for="ConfirmPassword"
+                                   class="form-control"
+                                   autocomplete="new-password" />
+
+                            <span asp-validation-for="ConfirmPassword"
+                                  class="text-danger"></span>
+                        </div>
+
+                        <button type="submit"
+                                class="btn w-100"
+                                style="background:#111E2C;
+                            color:#D8BB80;">
+                            Create account
+                        </button>
+
+                    </form>
+
+                </div>
+            </div>
+
+        </div>
+
+    </main>
+
+</body>
+</html>

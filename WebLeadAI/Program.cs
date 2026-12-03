@@ -1,14 +1,14 @@
 
-using Microsoft.AspNetCore.HttpOverrides;
-using System.Net;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using WebLeadAI.Security;
-
 using Microsoft.EntityFrameworkCore;
+using System.Net;
 using WebLeadAI.Data;
+using WebLeadAI.Security;
 using WebLeadAI.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -75,11 +75,37 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
             return Task.CompletedTask;
         };
     });
+
 builder.Services.AddAuthorization(options =>
 {
-    options.FallbackPolicy = new AuthorizationPolicyBuilder()
-        .RequireAuthenticatedUser().Build();
+    // Protect existing endpoints by default.
+    options.FallbackPolicy = new AuthorizationPolicyBuilder(
+        CookieAuthenticationDefaults.AuthenticationScheme)
+        .RequireAuthenticatedUser()
+        .RequireRole("Administrator")
+        .Build();
+
+    // Existing administrator and agent panel.
+    options.AddPolicy("AdminOnly", policy =>
+    {
+        policy.AddAuthenticationSchemes(
+            CookieAuthenticationDefaults.AuthenticationScheme);
+
+        policy.RequireAuthenticatedUser();
+        policy.RequireRole("Administrator");
+    });
+
+    // Registered YUMEXO platform users.
+    options.AddPolicy("MemberOnly", policy =>
+    {
+        policy.AddAuthenticationSchemes(
+            Microsoft.AspNetCore.Identity
+                .IdentityConstants.ApplicationScheme);
+
+        policy.RequireAuthenticatedUser();
+    });
 });
+
 builder.Services.AddSingleton<AdminLoginThrottle>();
 
 
@@ -87,11 +113,63 @@ builder.Services.AddScoped<
     WebLeadAI.Services.LeadDiscoveryService>();
 
 
+
 // SQLite
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(
         builder.Configuration.GetConnectionString(
             "DefaultConnection")));
+
+// YUMEXO 2.0 — public user identity
+builder.Services
+    .AddIdentityCore<WebLeadAI.Models.ApplicationUser>(options =>
+    {
+        options.User.RequireUniqueEmail = true;
+
+        options.Password.RequiredLength = 10;
+        options.Password.RequireDigit = true;
+        options.Password.RequireLowercase = true;
+        options.Password.RequireUppercase = true;
+        options.Password.RequireNonAlphanumeric = false;
+
+        options.Lockout.AllowedForNewUsers = true;
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan =
+            TimeSpan.FromMinutes(15);
+
+        options.SignIn.RequireConfirmedEmail = true;
+    })
+    .AddRoles<Microsoft.AspNetCore.Identity.IdentityRole>()
+    .AddEntityFrameworkStores<AppDbContext>()
+    .AddSignInManager()
+    .AddDefaultTokenProviders();
+
+// Separate authentication cookie for public users.
+// Keep the existing administrator scheme as default.
+builder.Services.AddAuthentication()
+    .AddCookie(
+        Microsoft.AspNetCore.Identity.IdentityConstants.ApplicationScheme,
+        options =>
+        {
+            options.Cookie.Name = "Yumexo.Auth";
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SameSite = SameSiteMode.Lax;
+
+            options.Cookie.SecurePolicy =
+                builder.Environment.IsDevelopment()
+                    ? CookieSecurePolicy.SameAsRequest
+                    : CookieSecurePolicy.Always;
+
+            options.LoginPath = "/Member/Login";
+            options.AccessDeniedPath = "/Member/AccessDenied";
+
+            options.ExpireTimeSpan = TimeSpan.FromHours(8);
+            options.SlidingExpiration = true;
+
+            options.Events.OnValidatePrincipal =
+                Microsoft.AspNetCore.Identity.SecurityStampValidator
+                    .ValidatePrincipalAsync;
+        });
 
 
 builder.Services.AddHttpClient<

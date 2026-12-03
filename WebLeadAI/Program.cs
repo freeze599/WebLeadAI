@@ -13,6 +13,164 @@ using WebLeadAI.Data;
 using WebLeadAI.Security;
 using WebLeadAI.Services;
 
+// YUMEXO — isolated member email throttle tests (no SMTP or database).
+if (args.Contains("--test-member-email-throttle", StringComparer.OrdinalIgnoreCase))
+{
+    MemberEmailThrottle CreateThrottle(int? limit = null, TimeProvider? clock = null)
+    {
+        var config = new ConfigurationBuilder();
+        if (limit.HasValue)
+        {
+            config.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["MemberEmail:GlobalHourlyLimit"] = limit.Value.ToString(
+                    System.Globalization.CultureInfo.InvariantCulture)
+            });
+        }
+        return new MemberEmailThrottle(config.Build(), clock);
+    }
+
+    var tests = new (string Name, Func<bool> Run)[]
+    {
+        ("First request allowed", () =>
+            CreateThrottle().TryAcquire("first@example.com")),
+        ("Immediate repeat blocked", () =>
+        {
+            var throttle = CreateThrottle();
+            return throttle.TryAcquire("repeat@example.com") &&
+                   !throttle.TryAcquire("repeat@example.com");
+        }),
+        ("Address case and whitespace normalization", () =>
+        {
+            var throttle = CreateThrottle();
+            return throttle.TryAcquire("Mixed@Example.com") &&
+                   !throttle.TryAcquire("  mixed@example.com  ");
+        }),
+        ("Empty values rejected without consuming quota", () =>
+        {
+            var throttle = CreateThrottle(1);
+            return !throttle.TryAcquire("") &&
+                   !throttle.TryAcquire("   ") &&
+                   throttle.TryAcquire("valid@example.com");
+        }),
+        ("Default global limit: 100 allowed, 101st blocked", () =>
+        {
+            var throttle = CreateThrottle();
+            var allowed = Enumerable.Range(1, 100)
+                .Count(i => throttle.TryAcquire($"user{i}@example.com"));
+            return allowed == 100 &&
+                   !throttle.TryAcquire("user101@example.com");
+        }),
+        ("Concurrent requests respect global and address limits", () =>
+        {
+            var throttle = CreateThrottle();
+            int accepted = 0;
+            Parallel.For(0, 200, i =>
+            {
+                if (throttle.TryAcquire($"parallel{i}@example.com"))
+                    Interlocked.Increment(ref accepted);
+            });
+            var sameAddress = CreateThrottle();
+            int sameAccepted = 0;
+            Parallel.For(0, 50, i =>
+            {
+                if (sameAddress.TryAcquire("same@example.com"))
+                    Interlocked.Increment(ref sameAccepted);
+            });
+            return accepted == 100 && sameAccepted == 1;
+        }),
+        ("Configured global limit and rejected repeats do not consume quota", () =>
+        {
+            var throttle = CreateThrottle(3);
+            return throttle.TryAcquire("one@example.com") &&
+                   !throttle.TryAcquire("one@example.com") &&
+                   throttle.TryAcquire("two@example.com") &&
+                   throttle.TryAcquire("three@example.com") &&
+                   !throttle.TryAcquire("four@example.com");
+        }),
+        ("Repeat after 59 seconds blocked", () =>
+        {
+            var clock = new MemberEmailTestClock();
+            var throttle = CreateThrottle(clock: clock);
+            if (!throttle.TryAcquire("interval@example.com")) return false;
+            clock.Advance(TimeSpan.FromSeconds(59));
+            return !throttle.TryAcquire("interval@example.com");
+        }),
+        ("Repeat after 60 seconds allowed", () =>
+        {
+            var clock = new MemberEmailTestClock();
+            var throttle = CreateThrottle(clock: clock);
+            if (!throttle.TryAcquire("interval@example.com")) return false;
+            clock.Advance(TimeSpan.FromSeconds(59));
+            if (throttle.TryAcquire("interval@example.com")) return false;
+            clock.Advance(TimeSpan.FromSeconds(1));
+            return throttle.TryAcquire("interval@example.com");
+        }),
+        ("Sixth request to same address within an hour blocked", () =>
+        {
+            var clock = new MemberEmailTestClock();
+            var throttle = CreateThrottle(clock: clock);
+            for (int i = 0; i < 5; i++)
+            {
+                if (!throttle.TryAcquire("hourly@example.com")) return false;
+                clock.Advance(TimeSpan.FromMinutes(1));
+            }
+            return !throttle.TryAcquire("hourly@example.com");
+        }),
+        ("Per-address hourly window resets at 60 minutes", () =>
+        {
+            var clock = new MemberEmailTestClock();
+            var throttle = CreateThrottle(clock: clock);
+            for (int i = 0; i < 5; i++)
+            {
+                if (!throttle.TryAcquire("hourly@example.com")) return false;
+                clock.Advance(TimeSpan.FromMinutes(1));
+            }
+            clock.Advance(TimeSpan.FromMinutes(55) - TimeSpan.FromSeconds(1));
+            if (throttle.TryAcquire("hourly@example.com")) return false;
+            clock.Advance(TimeSpan.FromSeconds(1));
+            return throttle.TryAcquire("hourly@example.com");
+        }),
+        ("Global rolling hourly quota recovers as requests expire", () =>
+        {
+            var clock = new MemberEmailTestClock();
+            var throttle = CreateThrottle(clock: clock);
+            for (int i = 0; i < 50; i++)
+                if (!throttle.TryAcquire($"early{i}@example.com")) return false;
+            clock.Advance(TimeSpan.FromMinutes(30));
+            for (int i = 0; i < 50; i++)
+                if (!throttle.TryAcquire($"late{i}@example.com")) return false;
+            clock.Advance(TimeSpan.FromMinutes(30) - TimeSpan.FromSeconds(1));
+            if (throttle.TryAcquire("blocked@example.com")) return false;
+            clock.Advance(TimeSpan.FromSeconds(1));
+            for (int i = 0; i < 50; i++)
+                if (!throttle.TryAcquire($"new{i}@example.com")) return false;
+            if (throttle.TryAcquire("blocked@example.com")) return false;
+            clock.Advance(TimeSpan.FromMinutes(30));
+            return throttle.TryAcquire("recovered@example.com");
+        })
+    };
+
+    int passed = 0;
+    Console.WriteLine("YUMEXO - member email throttle tests");
+    foreach (var test in tests)
+    {
+        try
+        {
+            bool success = test.Run();
+            if (success) passed++;
+            Console.WriteLine($"[{(success ? "PASS" : "FAIL")}] {test.Name}");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[FAIL] {test.Name}: {ex.GetType().Name}");
+        }
+    }
+    Console.WriteLine($"Tests passed: {passed}/{tests.Length}");
+    Environment.ExitCode = passed == tests.Length ? 0 : 1;
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 // Trust forwarded headers only from local Nginx.
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
@@ -764,3 +922,13 @@ app.MapControllerRoute(
 app.Run();
 
 
+
+// Deterministic clock used only by the isolated throttle tests above.
+file sealed class MemberEmailTestClock : TimeProvider
+{
+    private DateTimeOffset _utcNow = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+    public override DateTimeOffset GetUtcNow() => _utcNow;
+
+    public void Advance(TimeSpan interval) => _utcNow = _utcNow.Add(interval);
+}

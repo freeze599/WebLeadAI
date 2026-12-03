@@ -9,6 +9,7 @@ public sealed class MemberEmailThrottle
         new(StringComparer.OrdinalIgnoreCase);
     private readonly Queue<DateTime> _globalRequests = new();
     private readonly int _globalMaxRequests;
+    private readonly TimeProvider _timeProvider;
     private DateTime _nextCleanupUtc = DateTime.MinValue;
 
     private static readonly TimeSpan MinimumInterval =
@@ -19,8 +20,11 @@ public sealed class MemberEmailThrottle
 
     private const int MaxRequests = 5;
 
-    public MemberEmailThrottle(IConfiguration configuration)
+    public MemberEmailThrottle(IConfiguration configuration,
+        TimeProvider? timeProvider = null)
     {
+        _timeProvider = timeProvider ?? TimeProvider.System;
+
         _globalMaxRequests = configuration.GetValue(
             "MemberEmail:GlobalHourlyLimit", 100);
 
@@ -46,7 +50,7 @@ public sealed class MemberEmailThrottle
         // Both limits are checked and consumed atomically.
         lock (_gate)
         {
-            var now = DateTime.UtcNow;
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
 
             while (_globalRequests.Count > 0 &&
                    now - _globalRequests.Peek() >= Window)

@@ -30,6 +30,17 @@ if (args.Contains("--test-member-email-throttle", StringComparer.OrdinalIgnoreCa
         return new MemberEmailThrottle(config.Build(), clock);
     }
 
+    // White-box inspection of isolated test instances only.
+    System.Collections.IDictionary GetEntries(MemberEmailThrottle throttle)
+    {
+        var field = typeof(MemberEmailThrottle).GetField("_entries",
+            System.Reflection.BindingFlags.Instance |
+            System.Reflection.BindingFlags.NonPublic)
+            ?? throw new InvalidOperationException("Throttle entries field not found.");
+        return (System.Collections.IDictionary)(field.GetValue(throttle)
+            ?? throw new InvalidOperationException("Throttle entries unavailable."));
+    }
+
     var tests = new (string Name, Func<bool> Run)[]
     {
         ("First request allowed", () =>
@@ -148,6 +159,53 @@ if (args.Contains("--test-member-email-throttle", StringComparer.OrdinalIgnoreCa
             if (throttle.TryAcquire("blocked@example.com")) return false;
             clock.Advance(TimeSpan.FromMinutes(30));
             return throttle.TryAcquire("recovered@example.com");
+        }),
+        ("Cleanup removes expired entries but retains recent ones", () =>
+        {
+            var clock = new MemberEmailTestClock();
+            var throttle = CreateThrottle(clock: clock);
+            if (!throttle.TryAcquire("stale@example.com")) return false;
+            clock.Advance(TimeSpan.FromMinutes(59));
+            if (!throttle.TryAcquire("active@example.com")) return false;
+            var entries = GetEntries(throttle);
+            if (!entries.Contains("stale@example.com")) return false;
+            clock.Advance(TimeSpan.FromMinutes(15));
+            if (!throttle.TryAcquire("trigger@example.com")) return false;
+            return !entries.Contains("stale@example.com") &&
+                   entries.Contains("active@example.com") && entries.Count == 2;
+        }),
+        ("Cleanup preserves active address quota", () =>
+        {
+            var clock = new MemberEmailTestClock();
+            var throttle = CreateThrottle(clock: clock);
+            if (!throttle.TryAcquire("stale@example.com")) return false;
+            clock.Advance(TimeSpan.FromMinutes(30));
+            for (int i = 0; i < 5; i++)
+            {
+                if (!throttle.TryAcquire("active@example.com")) return false;
+                clock.Advance(TimeSpan.FromMinutes(1));
+            }
+            clock.Advance(TimeSpan.FromMinutes(25));
+            if (!throttle.TryAcquire("trigger@example.com")) return false;
+            var entries = GetEntries(throttle);
+            return !entries.Contains("stale@example.com") &&
+                   entries.Contains("active@example.com") &&
+                   !throttle.TryAcquire("active@example.com");
+        }),
+        ("Expired address can acquire a new entry after cleanup", () =>
+        {
+            var clock = new MemberEmailTestClock();
+            var throttle = CreateThrottle(clock: clock);
+            if (!throttle.TryAcquire("expired@example.com")) return false;
+            var entries = GetEntries(throttle);
+            var original = entries["expired@example.com"];
+            clock.Advance(TimeSpan.FromHours(1));
+            if (!throttle.TryAcquire("trigger@example.com")) return false;
+            if (entries.Contains("expired@example.com")) return false;
+            return throttle.TryAcquire("expired@example.com") &&
+                   entries.Contains("expired@example.com") &&
+                   !ReferenceEquals(original, entries["expired@example.com"]) &&
+                   !throttle.TryAcquire("expired@example.com");
         })
     };
 
@@ -272,6 +330,76 @@ builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
+    // Friendly browser response without redirecting or changing the HTTP status.
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        var response = context.HttpContext.Response;
+        response.StatusCode = StatusCodes.Status429TooManyRequests;
+        response.Headers["Cache-Control"] = "no-store";
+        response.Headers["Referrer-Policy"] = "no-referrer";
+
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            response.Headers["Retry-After"] = Math.Max(1, Math.Ceiling(retryAfter.TotalSeconds))
+                .ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        var request = context.HttpContext.Request;
+        bool wantsHtml = request.GetTypedHeaders().Accept?.Any(value =>
+            value.Quality.GetValueOrDefault(1) > 0 &&
+            string.Equals(value.MediaType.Value, "text/html", StringComparison.OrdinalIgnoreCase)) == true;
+
+        if (request.Path.StartsWithSegments("/api") || !wantsHtml)
+        {
+            await response.WriteAsJsonAsync(new
+            {
+                status = 429,
+                title = "Too many requests",
+                detail = "Please wait before trying again."
+            }, cancellationToken: cancellationToken);
+            return;
+        }
+
+        response.ContentType = "text/html; charset=utf-8";
+        await response.WriteAsync("""
+            <!DOCTYPE html>
+            <html lang="en">
+            <head>
+                <meta charset="utf-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1">
+                <meta name="referrer" content="no-referrer">
+                <title>Too many requests — YUMEXO</title>
+                <style>
+                    * { box-sizing: border-box; }
+                    body { margin: 0; padding: 48px 16px; background: #F5F7FA; color: #111E2C; font: 16px system-ui, sans-serif; text-align: center; }
+                    main { max-width: 440px; margin: auto; }
+                    h1 { margin: 0; font-size: 32px; }
+                    .tagline { color: #64748b; margin: 8px 0 24px; }
+                    section { background: white; border-radius: 12px; padding: 32px; box-shadow: 0 4px 20px #111E2C12; }
+                    h2 { font-size: 24px; margin: 12px 0; }
+                    p { line-height: 1.6; }
+                    .symbol { font-size: 40px; color: #D8BB80; }
+                    .status { color: #64748b; font-size: 13px; }
+                    a { display: block; padding: 12px; margin-top: 24px; background: #111E2C; color: #D8BB80; border-radius: 6px; text-decoration: none; font-weight: 600; }
+                </style>
+            </head>
+            <body>
+                <main>
+                    <h1>YUMEXO</h1>
+                    <p class="tagline">Create. Connect. Grow.</p>
+                    <section>
+                        <div class="symbol" aria-hidden="true">&#9201;</div>
+                        <h2>Too many requests</h2>
+                        <p>You have reached the request limit. For your security, please wait before trying again.</p>
+                        <p class="status">HTTP 429 — Too Many Requests</p>
+                        <a href="/Member/Login">Back to sign in</a>
+                    </section>
+                </main>
+            </body>
+            </html>
+            """, cancellationToken);
+    };
+
     // Shared per-IP budget across all five member authentication POST actions.
     // Endpoint metadata keeps this independent of URL spelling and route aliases.
     options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
@@ -361,11 +489,29 @@ builder.Services
             TimeSpan.FromMinutes(15);
 
         options.SignIn.RequireConfirmedEmail = true;
+
+        options.Tokens.PasswordResetTokenProvider =
+            "YumexoPasswordReset";
     })
     .AddRoles<Microsoft.AspNetCore.Identity.IdentityRole>()
     .AddEntityFrameworkStores<AppDbContext>()
     .AddSignInManager()
-    .AddDefaultTokenProviders();
+    .AddDefaultTokenProviders()
+    .AddTokenProvider<PasswordResetTokenProvider>(
+        "YumexoPasswordReset");
+
+// YUMEXO — explicit token and session security settings.
+builder.Services.Configure<DataProtectionTokenProviderOptions>(
+    options =>
+    {
+        options.TokenLifespan = TimeSpan.FromHours(24);
+    });
+
+builder.Services.Configure<SecurityStampValidatorOptions>(
+    options =>
+    {
+        options.ValidationInterval = TimeSpan.FromMinutes(5);
+    });
 
 // Separate authentication cookie for public users.
 // Keep the existing administrator scheme as default.
@@ -391,8 +537,9 @@ builder.Services.AddAuthentication()
 
             options.Events.OnValidatePrincipal =
                 Microsoft.AspNetCore.Identity.SecurityStampValidator
-                    .ValidatePrincipalAsync;
-        });
+                                        .ValidatePrincipalAsync;
+        })
+    .AddTwoFactorRememberMeCookie();
 
 
 builder.Services.AddHttpClient<
@@ -446,6 +593,59 @@ builder.Services.AddHostedService<LeadEmailOutboxWorker>();
 
 
 var app = builder.Build();
+
+// YUMEXO — verify resolved Identity security settings without database access.
+if (args.Contains("--test-identity-security", StringComparer.OrdinalIgnoreCase))
+{
+    using var scope = app.Services.CreateScope();
+    var services = scope.ServiceProvider;
+    var identity = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<IdentityOptions>>().Value;
+    var defaultTokens = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<DataProtectionTokenProviderOptions>>().Value;
+    var resetTokens = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<PasswordResetTokenProviderOptions>>().Value;
+    var stamp = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<SecurityStampValidatorOptions>>().Value;
+
+    var tests = new (string Name, Func<bool> Run)[]
+    {
+        ("Email confirmation token lifetime: 24 hours", () =>
+            identity.Tokens.EmailConfirmationTokenProvider == TokenOptions.DefaultProvider &&
+            defaultTokens.TokenLifespan == TimeSpan.FromHours(24)),
+        ("Password reset token lifetime: 30 minutes", () =>
+            resetTokens.TokenLifespan == TimeSpan.FromMinutes(30)),
+        ("Password reset provider registered and resolvable", () =>
+            identity.Tokens.PasswordResetTokenProvider == "YumexoPasswordReset" &&
+            identity.Tokens.ProviderMap.TryGetValue("YumexoPasswordReset", out var descriptor) &&
+            descriptor.ProviderType == typeof(PasswordResetTokenProvider) &&
+            services.GetRequiredService<PasswordResetTokenProvider>() is not null &&
+            resetTokens.Name == "YumexoPasswordReset" &&
+            resetTokens.Name != defaultTokens.Name),
+        ("Security stamp validation interval: 5 minutes", () =>
+            stamp.ValidationInterval == TimeSpan.FromMinutes(5)),
+        ("Confirmed email required", () => identity.SignIn.RequireConfirmedEmail),
+        ("Account lockout: 5 attempts, 15 minutes", () =>
+            identity.Lockout.AllowedForNewUsers &&
+            identity.Lockout.MaxFailedAccessAttempts == 5 &&
+            identity.Lockout.DefaultLockoutTimeSpan == TimeSpan.FromMinutes(15))
+    };
+
+    int passed = 0;
+    Console.WriteLine("YUMEXO - Identity security configuration tests");
+    foreach (var test in tests)
+    {
+        try
+        {
+            bool success = test.Run();
+            if (success) passed++;
+            Console.WriteLine($"[{(success ? "PASS" : "FAIL")}] {test.Name}");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[FAIL] {test.Name}: {ex.GetType().Name}");
+        }
+    }
+    Console.WriteLine($"Tests passed: {passed}/{tests.Length}");
+    Environment.ExitCode = passed == tests.Length ? 0 : 1;
+    return;
+}
 
 // YUMEXO — member email delivery test
 if (args.Contains("--test-member-email",

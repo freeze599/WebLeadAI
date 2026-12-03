@@ -216,6 +216,7 @@ builder.Services.AddHttpClient<FreelancehuntLeadSourceService>(client =>
 builder.Services.AddSingleton<DiscoveryRunState>();
 builder.Services.AddSingleton<NewLeadEmailNotifier>();
 builder.Services.AddScoped<MemberEmailService>();
+builder.Services.AddSingleton<MemberEmailThrottle>();
 builder.Services.AddScoped<ExternalProjectStatusService>();
 builder.Services.AddHostedService<AutomaticFreelancehuntService>();
 builder.Services.AddHostedService<LeadEmailOutboxWorker>();

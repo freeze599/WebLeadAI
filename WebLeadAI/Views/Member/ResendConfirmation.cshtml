@@ -1,0 +1,103 @@
+﻿@model WebLeadAI.Models.ResendConfirmationViewModel
+
+@{
+    ViewData["Title"] = "Resend verification email";
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1" />
+
+    <title>Resend verification email — YUMEXO</title>
+
+    <link rel="stylesheet"
+          href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+</head>
+<body class="bg-light">
+
+    <main class="container py-5">
+
+        <div class="mx-auto" style="max-width:440px;">
+
+            <div class="text-center mb-4">
+                <h1 class="fw-bold">YUMEXO</h1>
+                <p class="text-muted">
+                    Create. Connect. Grow.
+                </p>
+            </div>
+
+            <div class="card border-0 shadow-sm">
+
+                <div class="card-body p-4">
+
+                    <div class="text-center mb-3"
+                         style="font-size:48px;color:#D8BB80;">
+                        &#9993;
+                    </div>
+
+                    <h2 class="h4 text-center mb-3">
+                        Resend verification email
+                    </h2>
+
+                    <p class="text-muted text-center mb-4">
+                        Enter your email address to request
+                        a new verification link.
+                    </p>
+
+                    <form asp-controller="Member"
+                          asp-action="ResendConfirmation"
+                          method="post">
+
+                        @Html.AntiForgeryToken()
+
+                        <div asp-validation-summary="ModelOnly"
+                             class="text-danger mb-3">
+                        </div>
+
+                        <div class="mb-4">
+
+                            <label asp-for="Email"
+                                   class="form-label"></label>
+
+                            <input asp-for="Email"
+                                   class="form-control"
+                                   autocomplete="email" />
+
+                            <span asp-validation-for="Email"
+                                  class="text-danger"></span>
+
+                        </div>
+
+                        <button type="submit"
+                                class="btn w-100"
+                                style="background:#111E2C;
+                            color:#D8BB80;">
+                            Resend verification email
+                        </button>
+
+                    </form>
+
+                    <div class="text-center mt-4">
+
+                        <a asp-controller="Member"
+                           asp-action="Login"
+                           class="text-decoration-none small">
+                            Back to sign in
+                        </a>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
+</body>
+</html>

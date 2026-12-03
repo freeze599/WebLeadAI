@@ -1,0 +1,76 @@
+﻿@{
+    ViewData["Title"] = "Verification email requested";
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1" />
+
+    <title>Verification email requested — YUMEXO</title>
+
+    <link rel="stylesheet"
+          href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+</head>
+<body class="bg-light">
+
+    <main class="container py-5">
+
+        <div class="mx-auto text-center"
+             style="max-width:440px;">
+
+            <h1 class="fw-bold">YUMEXO</h1>
+
+            <p class="text-muted mb-4">
+                Create. Connect. Grow.
+            </p>
+
+            <div class="card border-0 shadow-sm">
+
+                <div class="card-body p-5">
+
+                    <div class="mb-3"
+                         style="font-size:48px;color:#D8BB80;">
+                        &#9993;
+                    </div>
+
+                    <h2 class="h4 mb-3">
+                        Request received
+                    </h2>
+
+                    <p class="text-muted">
+                        If an unverified account exists
+                        for this email address and is eligible
+                        for another verification email,
+                        you will receive a confirmation link.
+                    </p>
+
+                    <p class="small text-muted">
+                        Please check your inbox and spam folder.
+                        Repeated requests may be limited
+                        for security reasons.
+                    </p>
+
+                    <hr class="my-4" />
+
+                    <a asp-controller="Member"
+                       asp-action="Login"
+                       class="btn w-100"
+                       style="background:#111E2C;
+                        color:#D8BB80;">
+                        Back to sign in
+                    </a>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
+</body>
+</html>

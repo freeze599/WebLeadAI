@@ -91,7 +91,18 @@
 
                     </form>
 
+                    
                     <div class="text-center mt-4 small">
+                        <a asp-controller="Member"
+                           asp-action="ResendConfirmation"
+                           class="text-decoration-none">
+                            Resend verification email
+                        </a>
+                    </div>
+
+                    <hr class="my-3" />
+
+                    <div class="text-center small">
                         Don't have an account?
 
                         <a asp-controller="Member"
@@ -100,6 +111,7 @@
                             Create account
                         </a>
                     </div>
+
 
                 </div>
             </div>

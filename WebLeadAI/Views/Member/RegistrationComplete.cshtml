@@ -32,25 +32,43 @@
 
                 <div class="card-body p-5">
 
-                    <div class="text-success mb-3"
-                         style="font-size: 48px;">
-                        &#10003;
+                    <div class="mb-3"
+                         style="font-size:48px;
+                        color:#D8BB80;">
+                        &#9993;
                     </div>
 
                     <h2 class="h4 mb-3">
-                        Registration complete
+                        Check your email
                     </h2>
 
                     <p class="text-muted">
-                        Your account has been created.
-                        Email verification is required
-                        before you can sign in.
+                        To activate your YUMEXO account,
+                        open the verification link in
+                        your email.
                     </p>
 
-                    <p class="small text-muted mb-0">
-                        Email verification is not yet
-                        available in this development version.
+                    <p class="small text-muted">
+                        If you cannot find the email,
+                        please check your spam folder.
                     </p>
+
+                    
+                    <hr class="my-4" />
+
+                    <a asp-controller="Member"
+                       asp-action="ResendConfirmation"
+                       class="btn w-100 mb-3"
+                       style="background:#111E2C;
+                        color:#D8BB80;">
+                        Resend verification email
+                    </a>
+
+                    <a asp-controller="Member"
+                       asp-action="Login"
+                       class="btn btn-outline-secondary w-100">
+                        Back to sign in
+                    </a>
 
                 </div>
 

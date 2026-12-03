@@ -1,8 +1,10 @@
 ﻿
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using WebLeadAI.Models;
+
 
 namespace WebLeadAI.Controllers;
 
@@ -10,11 +12,14 @@ namespace WebLeadAI.Controllers;
 public class MemberController : Controller
 {
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly SignInManager<ApplicationUser> _signInManager;
 
     public MemberController(
-        UserManager<ApplicationUser> userManager)
+        UserManager<ApplicationUser> userManager,
+        SignInManager<ApplicationUser> signInManager)
     {
         _userManager = userManager;
+        _signInManager = signInManager;
     }
 
     [AllowAnonymous]
@@ -66,5 +71,65 @@ public class MemberController : Controller
     {
         return View();
     }
+
+    [AllowAnonymous]
+    [HttpGet]
+    public IActionResult Login(string? returnUrl = null)
+    {
+        return View(new LoginViewModel
+        {
+            ReturnUrl = Url.IsLocalUrl(returnUrl)
+                ? returnUrl
+                : null
+        });
+    }
+
+    [AllowAnonymous]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Login(
+        LoginViewModel model)
+    {
+        if (!ModelState.IsValid)
+            return View(model);
+
+        var result = await _signInManager.PasswordSignInAsync(
+            model.Email.Trim(),
+            model.Password,
+            model.RememberMe,
+            lockoutOnFailure: true);
+
+        if (result.Succeeded)
+        {
+            if (Url.IsLocalUrl(model.ReturnUrl))
+                return LocalRedirect(model.ReturnUrl);
+
+            return RedirectToAction(nameof(Dashboard));
+        }
+
+        ModelState.AddModelError(
+            string.Empty,
+            "Unable to sign in. Check your credentials " +
+            "and account status.");
+
+        return View(model);
+    }
+
+    [HttpGet]
+
+    [HttpGet]
+    public IActionResult Dashboard()
+    {
+        return View();
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Logout()
+    {
+        await HttpContext.SignOutAsync(
+            IdentityConstants.ApplicationScheme);
+
+        return RedirectToAction(nameof(Login));
+    }
 }
-    

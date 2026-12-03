@@ -1,0 +1,103 @@
+﻿@{
+    ViewData["Title"] = "Dashboard";
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1" />
+
+    <title>Dashboard — YUMEXO</title>
+
+    <link rel="stylesheet"
+          href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+</head>
+<body class="bg-light">
+
+   
+    <header style="background:#111E2C;">
+        <div class="container py-3 d-flex
+            justify-content-between align-items-center">
+
+            <h1 class="h4 mb-0"
+                style="color:#D8BB80;">
+                YUMEXO
+            </h1>
+
+            <form asp-controller="Member"
+                  asp-action="Logout"
+                  method="post">
+
+                @Html.AntiForgeryToken()
+
+                <button type="submit"
+                        class="btn btn-outline-light btn-sm">
+                    Sign out
+                </button>
+
+            </form>
+
+        </div>
+    </header>
+
+
+    <main class="container py-5">
+
+        <h2 class="fw-bold">Welcome to YUMEXO</h2>
+
+        <p class="text-muted">
+            Signed in as @User.Identity?.Name
+        </p>
+
+        <div class="alert alert-success">
+            Your account is active.
+            You are successfully signed in.
+        </div>
+
+        <div class="row g-3 mt-4">
+
+            <div class="col-md-4">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-body">
+                        <h3 class="h5">Find projects</h3>
+                        <p class="text-muted">
+                            Discover new opportunities.
+                        </p>
+                        <small>Coming soon</small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-body">
+                        <h3 class="h5">My projects</h3>
+                        <p class="text-muted">
+                            Publish and manage your projects.
+                        </p>
+                        <small>Coming soon</small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-body">
+                        <h3 class="h5">My profile</h3>
+                        <p class="text-muted">
+                            Manage your professional profile.
+                        </p>
+                        <small>Coming soon</small>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </main>
+
+</body>
+</html>

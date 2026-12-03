@@ -215,11 +215,55 @@ builder.Services.AddHttpClient<FreelancehuntLeadSourceService>(client =>
 // Single-process gate and background Freelancehunt-only discovery.
 builder.Services.AddSingleton<DiscoveryRunState>();
 builder.Services.AddSingleton<NewLeadEmailNotifier>();
+builder.Services.AddScoped<MemberEmailService>();
 builder.Services.AddScoped<ExternalProjectStatusService>();
 builder.Services.AddHostedService<AutomaticFreelancehuntService>();
 builder.Services.AddHostedService<LeadEmailOutboxWorker>();
 
+
 var app = builder.Build();
+
+// YUMEXO — member email delivery test
+if (args.Contains("--test-member-email",
+    StringComparer.OrdinalIgnoreCase))
+{
+    using var scope = app.Services.CreateScope();
+
+    var emailService = scope.ServiceProvider
+        .GetRequiredService<MemberEmailService>();
+
+    var recipient =
+        builder.Configuration["LeadNotifications:To"];
+
+    if (string.IsNullOrWhiteSpace(recipient))
+    {
+        Console.WriteLine("Test recipient is missing.");
+        Environment.ExitCode = 1;
+        return;
+    }
+
+    try
+    {
+        await emailService.SendAsync(
+            recipient,
+            "YUMEXO — Email service test",
+            "YUMEXO member email service is working.\n\n" +
+            "Create. Connect. Grow.");
+
+        Console.WriteLine(
+            "PASS: YUMEXO member email sent successfully.");
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine(
+            $"FAIL: {ex.GetType().Name}");
+
+        Environment.ExitCode = 1;
+    }
+
+    return;
+}
+
 
 
 if (args.Contains("--test-project-status",

@@ -114,6 +114,36 @@ builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
+    // Shared per-IP budget across all five member authentication POST actions.
+    // Endpoint metadata keeps this independent of URL spelling and route aliases.
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+    {
+        var policyName = context.GetEndpoint()?.Metadata
+            .GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
+
+        if (!HttpMethods.IsPost(context.Request.Method) ||
+            policyName is not ("MemberRegister" or "MemberLogin" or
+                "MemberResendConfirmation" or "MemberForgotPassword" or
+                "MemberResetPassword"))
+        {
+            return RateLimitPartition.GetNoLimiter("unrestricted");
+        }
+
+        var ip = context.Connection.RemoteIpAddress;
+        if (ip is not null && ip.IsIPv4MappedToIPv6)
+            ip = ip.MapToIPv4();
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: "member-auth:" + (ip?.ToString() ?? "unknown"),
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 60,
+                Window = TimeSpan.FromMinutes(15),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
+    });
+
     void AddIpPolicy(string name, int permitLimit, TimeSpan window)
     {
         options.AddPolicy(name, context =>

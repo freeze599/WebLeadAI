@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using WebLeadAI.Models;
 using WebLeadAI.Services;
 using Microsoft.AspNetCore.WebUtilities;
@@ -50,6 +51,7 @@ public class MemberController : Controller
 
     [AllowAnonymous]
     [HttpPost]
+    [EnableRateLimiting("MemberRegister")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Register(
         RegisterViewModel model)
@@ -127,6 +129,7 @@ public class MemberController : Controller
 
     [AllowAnonymous]
     [HttpPost]
+    [EnableRateLimiting("MemberResendConfirmation")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ResendConfirmation(
         ResendConfirmationViewModel model)
@@ -262,6 +265,7 @@ public class MemberController : Controller
 
     [AllowAnonymous]
     [HttpPost]
+    [EnableRateLimiting("MemberForgotPassword")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ForgotPassword(
         ForgotPasswordViewModel model)
@@ -350,6 +354,7 @@ public class MemberController : Controller
 
     [AllowAnonymous]
     [HttpPost]
+    [EnableRateLimiting("MemberResetPassword")]
     [ValidateAntiForgeryToken]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model)
@@ -430,6 +435,7 @@ public class MemberController : Controller
 
     [AllowAnonymous]
     [HttpPost]
+    [EnableRateLimiting("MemberLogin")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Login(
         LoginViewModel model)

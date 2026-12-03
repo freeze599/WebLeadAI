@@ -92,13 +92,27 @@
                     </form>
 
                     
+                  
                     <div class="text-center mt-4 small">
-                        <a asp-controller="Member"
-                           asp-action="ResendConfirmation"
-                           class="text-decoration-none">
-                            Resend verification email
-                        </a>
+
+                        <div class="mb-2">
+                            <a asp-controller="Member"
+                               asp-action="ForgotPassword"
+                               class="text-decoration-none">
+                                Forgot password?
+                            </a>
+                        </div>
+
+                        <div>
+                            <a asp-controller="Member"
+                               asp-action="ResendConfirmation"
+                               class="text-decoration-none">
+                                Resend verification email
+                            </a>
+                        </div>
+
                     </div>
+
 
                     <hr class="my-3" />
 

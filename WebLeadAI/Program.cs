@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using System.Net;
 using WebLeadAI.Data;
@@ -104,6 +106,39 @@ builder.Services.AddAuthorization(options =>
 
         policy.RequireAuthenticatedUser();
     });
+});
+
+// YUMEXO — per-IP limits for member authentication POST actions.
+// Named policies must be attached to the corresponding controller actions.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    void AddIpPolicy(string name, int permitLimit, TimeSpan window)
+    {
+        options.AddPolicy(name, context =>
+        {
+            var ip = context.Connection.RemoteIpAddress;
+            if (ip is not null && ip.IsIPv4MappedToIPv6)
+                ip = ip.MapToIPv4();
+
+            return RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: ip?.ToString() ?? "unknown",
+                factory: _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = permitLimit,
+                    Window = window,
+                    QueueLimit = 0,
+                    AutoReplenishment = true
+                });
+        });
+    }
+
+    AddIpPolicy("MemberRegister", 5, TimeSpan.FromHours(1));
+    AddIpPolicy("MemberLogin", 20, TimeSpan.FromMinutes(15));
+    AddIpPolicy("MemberResendConfirmation", 5, TimeSpan.FromHours(1));
+    AddIpPolicy("MemberForgotPassword", 5, TimeSpan.FromHours(1));
+    AddIpPolicy("MemberResetPassword", 10, TimeSpan.FromMinutes(15));
 });
 
 builder.Services.AddSingleton<AdminLoginThrottle>();
@@ -684,6 +719,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseRouting();
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();

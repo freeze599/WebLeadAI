@@ -647,6 +647,80 @@ if (args.Contains("--test-identity-security", StringComparer.OrdinalIgnoreCase))
     return;
 }
 
+// YUMEXO — token lifetime tests with ephemeral keys and synthetic users.
+// No database writes, SMTP, system clock changes or production key usage.
+if (args.Contains("--test-identity-token-lifetime", StringComparer.OrdinalIgnoreCase))
+{
+    using var scope = app.Services.CreateScope();
+    var services = scope.ServiceProvider;
+    var manager = services.GetRequiredService<UserManager<WebLeadAI.Models.ApplicationUser>>();
+    var keys = new EphemeralDataProtectionProvider();
+    var logger = services.GetRequiredService<ILogger<DataProtectorTokenProvider<WebLeadAI.Models.ApplicationUser>>>();
+    var reset = new PasswordResetTokenProvider(keys,
+        services.GetRequiredService<Microsoft.Extensions.Options.IOptions<PasswordResetTokenProviderOptions>>(), logger);
+    var email = new DataProtectorTokenProvider<WebLeadAI.Models.ApplicationUser>(keys,
+        services.GetRequiredService<Microsoft.Extensions.Options.IOptions<DataProtectionTokenProviderOptions>>(), logger);
+    var user = new WebLeadAI.Models.ApplicationUser
+    {
+        Id = Guid.NewGuid().ToString(),
+        SecurityStamp = Guid.NewGuid().ToString()
+    };
+
+    async Task<bool> CheckAgeAsync(
+        DataProtectorTokenProvider<WebLeadAI.Models.ApplicationUser> provider,
+        string purpose, TimeSpan age, bool expected)
+    {
+        // Generate a genuine token first and verify it as a positive control.
+        var fresh = await provider.GenerateAsync(purpose, manager, user);
+        if (!await provider.ValidateAsync(purpose, fresh, manager, user))
+            return false;
+
+        // Identity serializes creation time as UTC ticks in the first 8 bytes.
+        // Change only that field and protect it again using isolated test keys.
+        var protector = keys.CreateProtector(provider.Name);
+        var payload = protector.Unprotect(Convert.FromBase64String(fresh));
+        System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(
+            payload.AsSpan(0, 8), DateTimeOffset.UtcNow.Subtract(age).UtcTicks);
+        var aged = Convert.ToBase64String(protector.Protect(payload));
+        return await provider.ValidateAsync(purpose, aged, manager, user) == expected;
+    }
+
+    var tests = new (string Name, Func<Task<bool>> Run)[]
+    {
+        ("Password reset token at 29 minutes accepted", () =>
+            CheckAgeAsync(reset, UserManager<WebLeadAI.Models.ApplicationUser>.ResetPasswordTokenPurpose,
+                TimeSpan.FromMinutes(29), true)),
+        ("Password reset token at 31 minutes rejected", () =>
+            CheckAgeAsync(reset, UserManager<WebLeadAI.Models.ApplicationUser>.ResetPasswordTokenPurpose,
+                TimeSpan.FromMinutes(31), false)),
+        ("Email confirmation token at 23 hours accepted", () =>
+            CheckAgeAsync(email, UserManager<WebLeadAI.Models.ApplicationUser>.ConfirmEmailTokenPurpose,
+                TimeSpan.FromHours(23), true)),
+        ("Email confirmation token at 25 hours rejected", () =>
+            CheckAgeAsync(email, UserManager<WebLeadAI.Models.ApplicationUser>.ConfirmEmailTokenPurpose,
+                TimeSpan.FromHours(25), false))
+    };
+
+    int passed = 0;
+    Console.WriteLine("YUMEXO - Identity token lifetime tests");
+    foreach (var test in tests)
+    {
+        try
+        {
+            bool success = await test.Run();
+            if (success) passed++;
+            Console.WriteLine($"[{(success ? "PASS" : "FAIL")}] {test.Name}");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[FAIL] {test.Name}: {ex.GetType().Name}");
+        }
+    }
+    Console.WriteLine($"Tests passed: {passed}/{tests.Length}");
+    Environment.ExitCode = passed == tests.Length ? 0 : 1;
+    return;
+}
+
 // YUMEXO — member email delivery test
 if (args.Contains("--test-member-email",
     StringComparer.OrdinalIgnoreCase))

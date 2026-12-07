@@ -71,8 +71,8 @@ public sealed class AccountController(IConfiguration config, AdminLoginThrottle 
             ? LocalRedirect(model.ReturnUrl!)
             : RedirectToAction("Index", "Leads");
     }
-
-    [Authorize]
+    
+    [Authorize(Policy = "AdminOnly")]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
